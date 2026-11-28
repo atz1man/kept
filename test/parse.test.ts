@@ -843,6 +843,19 @@ describe('what was bought', () => {
     expect(argos.lines).toEqual([{ item: 'Ninja blender', pence: 7999 }, { item: 'Tefal pan set', pence: 4999 }]);
   });
 
+  it('names a bare price after the product above it, but never after a heading, a date or a greeting', () => {
+    // Amazon and Apple put the price on the line under the product, and the
+    // name was left blank. The same layout under a heading must stay blank:
+    // the card cannot mark a name as a guess.
+    const amazon = parse('Amazon.co.uk\nPlaced on 20 September 2026\nBose QuietComfort earbuds\n£179.95\nAnker charger\n£25.99\nOrder Total: £205.94');
+    expect(amazon.item).toBe('Bose QuietComfort earbuds');
+    expect(amazon.lines).toEqual([{ item: 'Bose QuietComfort earbuds', pence: 17995 }, { item: 'Anker charger', pence: 2599 }]);
+    expect(parse('ASOS\nOrder date: 20 Sep 2026\nPuffer jacket\nColour: Black\nSize: M\n£80.00\nTotal £80.00').item).toBe('Puffer jacket');
+    for (const above of ['Order summary', 'Your items', '20 September 2026', '20/09/2026', 'Thanks for your order, Sam!']) {
+      expect(parse(`John Lewis\nOrdered 20 September 2026\n${above}\n£49.00\nTotal £49.00`).item).toBeNull();
+    }
+  });
+
   it('never offers gift wrap as something bought', () => {
     const ms = parse('M&S\nOrder date: 20/09/2026\nCashmere scarf £49.00\nLeather gloves £35.00\nGift wrap £4.00\nGift message £0.00\nTotal £88.00');
     expect(ms.lines.map((l) => l.item)).toEqual(['Cashmere scarf', 'Leather gloves']);
