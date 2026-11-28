@@ -204,6 +204,17 @@ Total £64.50`,
     expect: { store: 'ASOS', pence: 6450, purchasedOn: '2026-09-22', item: 'Puffer jacket' },
   },
   {
+    name: 'Amazon, the price on the line under the product',
+    text: `Amazon.co.uk
+Order Confirmation
+Order #205-7654321-1234567
+Placed on Friday, 18 September 2026
+Bose QuietComfort earbuds
+£179.95
+Order Total: £179.95`,
+    expect: { store: 'Amazon', pence: 17995, purchasedOn: '2026-09-18', item: 'Bose QuietComfort earbuds', orderRef: '205-7654321-1234567' },
+  },
+  {
     name: 'a shop kept does not know, labelled item',
     text: `Order confirmation — The Corner Bookshop
 Order date: 24 September 2026

@@ -1121,6 +1121,27 @@ function onlyQuotedPrices(segment: string): boolean {
 const DELIVERY_STATUS =
   /^\s*(?:dispatched|despatched|shipped|delivered|sent|on\s+its\s+way|still\s+to\s+come|to\s+follow|coming\s+(?:later|soon)|in\s+this\s+(?:parcel|delivery)|arriving\s+(?:today|tomorrow|later|soon))(?:\s+today)?\s*:\s*/i;
 
+/** A line that is a price and nothing else: "£179.95" under the product's name. */
+function onlyPrice(segment: string): boolean {
+  return /£\s?\d/.test(segment) && !/[a-z]/i.test(segment.replace(/£\s?[\d,.]+/g, ''));
+}
+
+/*
+ * What sits above a bare price when it is NOT the thing's name. Amazon and
+ * Apple put "£179.95" on the line under the product, and that name was left
+ * blank; but the same layout puts a price under "Order summary", "Your
+ * items", the order's date, or "Thanks for your order, Sam!", and each of
+ * those read as the item when tried. The card cannot mark a name as a guess
+ * the way it marks a total, so a line that could be a heading is no name.
+ */
+const HEADING_WORDS = /\b(?:order(?:ed|s)?|thanks?|thank\s+you|summary|your|items?|details|receipt|confirm(?:ation|ed)?|basket|bag|hi|hello|dear)\b|!\s*$/i;
+const A_DATE = /\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/i;
+
+function nameAboveBarePrice(segments: string[], i: number, storeWords: string[]): string | null {
+  const name = nameAbove(segments, i, storeWords);
+  return name && !HEADING_WORDS.test(name) && !A_DATE.test(name) ? name : null;
+}
+
 /** A priced line that is nothing but a sale's price comparison: its name is above it. */
 function onlyPriceTalk(segment: string): boolean {
   if (!new RegExp(PRICE_TALK.source, 'i').test(segment)) return false;
@@ -1248,7 +1269,9 @@ function pickItem(text: string, store: StorePolicy | null): string | null {
   for (const [i, segment] of segments.entries()) {
     if (!/£\s?\d/.test(segment) || NOT_AN_ITEM.test(segment) || onlyQuotedPrices(segment)) continue;
     const own = cleanItem(segment);
-    const s = (own && LABEL_ONLY.test(own)) || onlyPriceTalk(segment) ? nameAbove(segments, i, storeWords) : own;
+    const s = onlyPrice(segment)
+      ? nameAboveBarePrice(segments, i, storeWords)
+      : (own && LABEL_ONLY.test(own)) || onlyPriceTalk(segment) ? nameAbove(segments, i, storeWords) : own;
     if (!s) continue;
     if (storeWords.includes(s.toLowerCase())) continue;
     return s;
@@ -1288,7 +1311,9 @@ function pickLines(text: string, store: StorePolicy | null, total: Pence | null)
     const pence = prices[prices.length - 1];
     if (!pence) continue;
     const own = cleanItem(segment.replace(/^\s*(?:qty\s*:?\s*)?\d{1,2}\s*[x×]\s+/i, ''), 'shorten');
-    const item = (own && LABEL_ONLY.test(own)) || onlyPriceTalk(segment) ? nameAbove(segments, i, storeWords) : own;
+    const item = onlyPrice(segment)
+      ? nameAboveBarePrice(segments, i, storeWords)
+      : (own && LABEL_ONLY.test(own)) || onlyPriceTalk(segment) ? nameAbove(segments, i, storeWords) : own;
     if (!item || storeWords.includes(item.toLowerCase())) continue;
     out.push({ item, pence });
   }
