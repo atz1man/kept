@@ -20,6 +20,8 @@ import { canSplit } from '../../lib/split';
 import { RefundForm } from '../components/RefundForm';
 import { Letter } from '../components/Letter';
 import { OrderRefCopy } from '../components/OrderRefCopy';
+import { ProtectionTimeline } from '../components/ProtectionTimeline';
+import { protectionStages } from '../../lib/protection';
 import { readReturnRef, REG34_CLOCK, refundChase, refundChaseLine, refundLetter } from '../../lib/refund-chase';
 import { possessive } from '../../lib/words';
 import { WARRANTY_NOTICE_DAYS } from '../../lib/warranty-notice';
@@ -512,6 +514,10 @@ export function Detail({ receipt, today, urgentDays, onBack, onEdit, onSetWarran
           <SplitPanel key={receipt.id} receipt={receipt} onSplit={onSplit} />
         </div>
       )}
+
+      {/* Every clock on one line, soonest first, before the prose that
+          explains each: the glance, then the detail. */}
+      <ProtectionTimeline stages={protectionStages(receipt, today, d)} today={today} />
 
       <div style={{ background: color.surfaceAlt, borderRadius: radius.cardLg, marginTop: 14 }}>
         <div style={{ padding: '16px 18px 14px' }}>

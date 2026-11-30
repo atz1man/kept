@@ -413,6 +413,7 @@ src/lib/          the decision logic — pure, tested, no React
   feed-signature.ts  whether the feed that answered was the right thing
   feed-origin.ts  whether the feed is fetched at all, and from where: never from the iPhone app's own bundle
   legal.ts        Consumer Rights Act + distance-selling rights, cumulative
+  protection.ts   every clock on a purchase — shop, legal, guarantee — in the order they run out
   fault-letter.ts which remedy today falls in, and the letter that asks the shop for it
   refund-chase.ts when a refund is late, the tracking number it rests on, and the letter that chases it
   cancel-notice.ts the notice that cancels an online order in writing, and the fourteen days to send it back
