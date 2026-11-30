@@ -697,7 +697,7 @@ function HeroCard({ receipt, today, onOpen }: { receipt: Receipt; today: Date; o
         // A white card floating on the page: the money is said once, big, in
         // the hero above; this is the one purchase to act on, and its number
         // and date carry the urgency, in red when it is close.
-        background: color.surface, borderRadius: radius.cardLg, padding: '18px 18px 16px', marginTop: 16,
+        background: color.surface, borderRadius: radius.cardLg, padding: '14px 18px 13px', marginTop: 12,
         position: 'relative', overflow: 'hidden', color: color.ink,
         boxShadow: shadow.raisedLg, textAlign: 'left',
       }}
@@ -716,7 +716,7 @@ function HeroCard({ receipt, today, onOpen }: { receipt: Receipt; today: Date; o
       {/* No wrap: the count and the sentence share a baseline, and the
           sentence wraps inside its own column rather than dropping below a
           44px number and leaving it stranded on a line of its own. */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
         <span className="k-display" style={{ fontFamily: font.figures, fontVariantNumeric: 'proportional-nums', fontSize: 44, fontWeight: 700, letterSpacing: '-0.05em', color: accent, lineHeight: 1, flexShrink: 0 }}>
           {count}
         </span>
@@ -724,7 +724,7 @@ function HeroCard({ receipt, today, onOpen }: { receipt: Receipt; today: Date; o
           {word} {midSentence(receipt.item)}
         </span>
       </div>
-      <div style={{ fontSize: 13, color: color.muted, marginTop: 8, lineHeight: 1.45 }}>
+      <div style={{ fontSize: 13, color: color.muted, marginTop: 6, lineHeight: 1.45 }}>
         {/* As every row says it: a figure about a purchase nobody made is labelled. */}
         {receipt.demo && 'Sample · '}
         {unsure ? (
@@ -739,7 +739,7 @@ function HeroCard({ receipt, today, onOpen }: { receipt: Receipt; today: Date; o
           deadline in the colour the count is in. Decorative: the number and
           the date above already say it in words. */}
       {!closed && (
-        <div data-window-bar aria-hidden="true" style={{ height: 8, borderRadius: radius.pill, background: color.surfaceDeep, marginTop: 14, overflow: 'hidden' }}>
+        <div data-window-bar aria-hidden="true" style={{ height: 8, borderRadius: radius.pill, background: color.surfaceDeep, marginTop: 10, overflow: 'hidden' }}>
           <div
             style={{
               height: '100%', borderRadius: radius.pill, background: d.daysLeft <= 3 ? color.dangerDot : gradient.accent,
@@ -752,7 +752,7 @@ function HeroCard({ receipt, today, onOpen }: { receipt: Receipt; today: Date; o
       {/* The way forward as a quiet line of its own, not a slab of colour:
           the whole card is the button, and the number already says how
           urgent it is. */}
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 14, color: color.accentInk, fontWeight: 600, fontSize: 14 }}>
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 10, color: color.accentInk, fontWeight: 600, fontSize: 14 }}>
         See what to do <ArrowRight stroke={color.accentInk} />
       </div>
     </Pressable>
@@ -790,7 +790,7 @@ function Balance({ returnable, keptBack, live, dueThisWeek, samples }: {
         // weakest: the contrast sweep reads colours, not gradients, so every
         // word here is measured at its worst case rather than against the page.
         backgroundColor: color.heroEnd, backgroundImage: gradient.hero,
-        borderRadius: radius.hero, padding: '20px 20px 18px', color: color.white,
+        borderRadius: radius.hero, padding: '16px 18px 15px', color: color.white,
         boxShadow: shadow.lift, position: 'relative', overflow: 'hidden',
       }}
     >
@@ -802,17 +802,24 @@ function Balance({ returnable, keptBack, live, dueThisWeek, samples }: {
         {/* As every row says it: a figure about purchases nobody made is labelled. */}
         {samples && <span style={chip}>Samples</span>}
       </div>
-      <div data-balance="returnable" className="k-display" style={{ position: 'relative', fontFamily: font.figures, fontVariantNumeric: 'proportional-nums', fontSize: 46, fontWeight: 700, letterSpacing: '-0.05em', lineHeight: 1.05, marginTop: 6 }}>
-        {pounds}
-        <span style={{ fontSize: 28, letterSpacing: '-0.03em' }}>{pence}</span>
+      {/* The figure, and beside it what has already come back: the space to
+          the right of the balance was empty, and "Kept back" had a line and a
+          rule of its own below — 48px of a phone's first screen for what is
+          usually the smallest number on it. It wraps under the figure when
+          the text is large or the sum long. */}
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '4px 14px', flexWrap: 'wrap', marginTop: 4 }}>
+        <div data-balance="returnable" className="k-display" style={{ fontFamily: font.figures, fontVariantNumeric: 'proportional-nums', fontSize: 42, fontWeight: 700, letterSpacing: '-0.05em', lineHeight: 1.05 }}>
+          {pounds}
+          <span style={{ fontSize: 26, letterSpacing: '-0.03em' }}>{pence}</span>
+        </div>
+        <div style={{ textAlign: 'right', marginLeft: 'auto', paddingBottom: 4 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 500, color: color.onHeroSoft, whiteSpace: 'nowrap' }}>Kept back so far</div>
+          <div data-balance="kept-back" style={{ fontFamily: font.figures, fontSize: 17, fontWeight: 700, letterSpacing: '-0.02em' }}>{money(keptBack)}</div>
+        </div>
       </div>
-      <div style={{ position: 'relative', display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
         <span style={chip}>{live === 1 ? '1 receipt open' : `${live} receipts open`}</span>
         {dueThisWeek > 0 && <span style={chip}>{dueThisWeek} due this week</span>}
-      </div>
-      <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, borderTop: `1px solid ${color.onInkBorderStrong}`, marginTop: 16, paddingTop: 12 }}>
-        <span style={{ fontSize: 13, fontWeight: 500, color: color.onHeroSoft }}>Kept back so far</span>
-        <span data-balance="kept-back" style={{ fontFamily: font.figures, fontSize: 16, fontWeight: 700, letterSpacing: '-0.02em' }}>{money(keptBack)}</span>
       </div>
     </section>
   );
@@ -838,16 +845,16 @@ function QuickActions({ onAdd }: { onAdd: (start?: AddStart) => void }) {
   return (
     // Each takes its own width and the pair wraps: with the phone's text made
     // larger, two side by side on a 320px phone read "Sc…" and "Upl…".
-    <nav aria-label="Quick actions" data-quick-actions style={{ display: 'flex', flexWrap: 'wrap', gap: 10, margin: '16px 0 2px' }}>
+    <nav aria-label="Quick actions" data-quick-actions style={{ display: 'flex', flexWrap: 'wrap', gap: 10, margin: '12px 0 0' }}>
       {actions.map((a) => (
         <Pressable
           key={a.label}
           className="k-row-plain"
           onClick={a.go}
           aria-label={a.name}
-          style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 max-content', minWidth: 0, padding: '9px 12px', background: color.surfaceAlt, borderRadius: radius.control, color: color.bodyStrong }}
+          style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 max-content', minWidth: 0, padding: '6px 12px', background: color.surfaceAlt, borderRadius: radius.control, color: color.bodyStrong }}
         >
-          <span style={{ width: 38, height: 38, flexShrink: 0, borderRadius: '50%', background: color.accentSoft, display: 'grid', placeItems: 'center', color: color.accentInk }}>
+          <span style={{ width: 32, height: 32, flexShrink: 0, borderRadius: '50%', background: color.accentSoft, display: 'grid', placeItems: 'center', color: color.accentInk }}>
             {a.icon}
           </span>
           <span className="k-row-line" style={{ fontSize: 14.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{a.label}</span>
