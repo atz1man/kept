@@ -416,6 +416,7 @@ src/lib/          the decision logic — pure, tested, no React
   protection.ts   every clock on a purchase — shop, legal, guarantee — in the order they run out
   fault-letter.ts which remedy today falls in, and the letter that asks the shop for it
   refund-chase.ts when a refund is late, the tracking number it rests on, and the letter that chases it
+  year.ts         the last twelve months added up: money back, what is still covered, what ends next
   cancel-notice.ts the notice that cancels an online order in writing, and the fourteen days to send it back
   escalate.ts     when the shop will not pay: Section 75 and chargeback, each with its condition
   claim-pack.ts   one purchase's dates, rights and letters on one page, to share or keep

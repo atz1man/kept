@@ -1,5 +1,7 @@
 import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { color, font, gradient, radius, shadow } from '../../tokens';
+import { YearCard } from '../components/YearCard';
+import { yearSummary } from '../../lib/year';
 import { addDays, fmtDate, fmtDateNear, fromISODate } from '../../lib/dates';
 import { money, sumPence } from '../../lib/money';
 import { awaitingArrival, bucket, settledRows, coverLine, deadlineIsFloor, derive, floorClock, floorWords, refundOf, everyReturnInTime, countsAsMoney, stillReturnablePence, timelineDots } from '../../lib/receipts';
@@ -93,6 +95,7 @@ export function Home({ receipts, today, urgentDays, policyAlert, changedIds, onO
   const stillReturnable = stillReturnablePence({ unsure, closed, urgent, later, returned, kept, sent }, receipts);
   const keptBack = sumPence(returned.filter(counts).map(refundOf));
   const dots = timelineDots(receipts, today);
+  const year = useMemo(() => yearSummary(receipts, today), [receipts, today]);
   const empty = receipts.length === 0;
   // Kept counts as settled: nothing is waiting to go back.
   const allDone = !searching && active.length === 0 && (returned.length > 0 || kept.length > 0 || sent.length > 0);
@@ -484,6 +487,11 @@ export function Home({ receipts, today, urgentDays, policyAlert, changedIds, onO
           <ShowAll list="keeping-list" total={kept.length} hidden={settledRows(kept, openKept, searching).hidden} open={openKept} onToggle={() => setOpenKept((v) => !v)} />
         </>
       )}
+
+      {/* The sum of the rows above, once there are rows: what came back,
+          what is still covered, what runs out next. Not while searching —
+          the figures are of everything, and the list then is not. */}
+      {!empty && !searching && <YearCard year={year} today={today} onOpen={onOpen} />}
     </div>
   );
 }
