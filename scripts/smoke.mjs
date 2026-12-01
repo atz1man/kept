@@ -1978,10 +1978,14 @@ for (const native of [true, false]) {
   // The day counts above hold only while Apple has no Christmas dates; if a
   // later pass gives it some, this says so by name rather than failing on a
   // number that the app had every right to change.
-  const fixtureMoved = /store: 'Apple'/.test(readFileSync(new URL('../src/lib/christmas.ts', import.meta.url), 'utf8'));
+  // A conditional row (Apple's, since 1 December) says its date beside the
+  // deadline and does not move it, so the counts hold; only an unconditional
+  // one would change them.
+  const fixtureMoved = readFileSync(new URL('../src/lib/christmas.ts', import.meta.url), 'utf8')
+    .split('\n').some((line) => /store: 'Apple'/.test(line) && !/condition:/.test(line));
   const ok = !fixtureMoved && seen.listed && seen.offered && seen.gone && seen.stored && seen.relisted;
   results['an order on its way says so, and "It arrived today" starts the window at the doormat'] = !!ok;
-  if (fixtureMoved) problems.push('on its way: Apple now has Christmas dates in christmas.ts, which move this check\'s deadline; use a delivery-clocked shop with none');
+  if (fixtureMoved) problems.push('on its way: Apple now has unconditional Christmas dates in christmas.ts, which move this check\'s deadline; use a delivery-clocked shop with none');
   else if (!ok) problems.push(`on its way: ${JSON.stringify(seen)}`);
   await aCtx.close();
 }
