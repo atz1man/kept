@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { color, font, radius, shadow } from '../../tokens';
-import { addDays, fmtDate, fmtDateLong, fmtDateNear, fromISODate, toISODate } from '../../lib/dates';
+import { addDays, daysBetween, fmtDate, fmtDateLong, fmtDateNear, fromISODate, toISODate } from '../../lib/dates';
 import { money } from '../../lib/money';
 import { parseReceiptText, UNKNOWN_STORE_WINDOW_DAYS, type ParsedReceipt } from '../../lib/parse';
 import { SAVE_LABEL, saveBlock } from '../../lib/save-block';
@@ -8,7 +8,7 @@ import { addSubtitle, boxSource, readScan, scanFailure, type Misread, type Unsur
 import { checkCount, checkWords, toCheck } from '../../lib/confidence';
 import { arrivalProblem, MAX_WINDOW_DAYS, purchaseProblem, readAmount, windowStartFor } from '../../lib/draft';
 import { deadlineIsFloor, makeReceiptId } from '../../lib/receipts';
-import { passedDeadline } from '../../lib/passed-deadline';
+import { answerLeft, passedDeadline } from '../../lib/passed-deadline';
 import { findStore, policyFor, windowFor } from '../../lib/stores';
 import { windowInForceFor } from '../../lib/policy-feed';
 import type { Offer } from '../../lib/pricing';
@@ -610,7 +610,11 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
 
   const deadlineDay = addDays(fromISODate(windowStart ?? purchasedOn), effectiveWindow);
   const deadline = parsed ? fmtDateNear(deadlineDay, today) : '';
-  const deadlineGone = parsed ? passedDeadline(deadlineDay, today, deadlineIsFloor({ store: savedStore, distance: online, windowStartsOn: windowStart })) : null;
+  const deadlineFloor = deadlineIsFloor({ store: savedStore, distance: online, windowStartsOn: windowStart });
+  const deadlineGone = parsed ? passedDeadline(deadlineDay, today, deadlineFloor) : null;
+  // Past for certain, as against past a date that is only the earliest the
+  // window could have closed: the headline says "has closed" of the first only.
+  const deadlineShut = deadlineGone !== null && !deadlineFloor;
 
   /*
    * The ways in, in the order this phone is likeliest to use them. In the
@@ -791,6 +795,27 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
             >
               Start again
             </Pressable>
+          </div>
+          {/* The answer first. What a person adds a receipt to find out is
+              when it has to go back by, and that was the last row of the
+              card, under the order number: "Deadline  11 Dec" in the same
+              size as "Store". Said here once, big, with how long that
+              leaves; the row below stays beside the window it is worked out
+              from. The same value as that row, so the two cannot disagree. */}
+          <div data-add-answer style={{ marginTop: 14, padding: '13px 15px', background: color.surface, borderRadius: radius.card, boxShadow: shadow.raised }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: color.muted }}>
+              {deadlineShut ? 'Its return window' : deadlineGone ? 'Earliest it could have closed' : 'Send it back by'}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 2 }}>
+              <span className="k-display" style={{ fontFamily: font.figures, fontSize: 28, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1.1, color: deadlineShut ? color.danger : deadlineGone ? color.ink : color.accentInk }}>
+                {deadlineShut ? 'has closed' : deadline}
+              </span>
+              {!deadlineGone && (
+                <span style={{ fontSize: 13.5, fontWeight: 600, color: color.bodyStrong, whiteSpace: 'nowrap' }}>
+                  {answerLeft(daysBetween(today, deadlineDay))}
+                </span>
+              )}
+            </div>
           </div>
           <div style={{ marginTop: 12 }}>
             <label htmlFor="add-item" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: color.bodyStrong, marginBottom: 6 }}>

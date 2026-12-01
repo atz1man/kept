@@ -27,3 +27,14 @@ function ago(days: number): string {
   if (days < 61) return `${Math.floor(days / 7)} weeks ago`;
   return `${Math.round(days / 30.44)} months ago`;
 }
+
+/**
+ * How long the date at the top of the Add card leaves, counted from today:
+ * the second half of the answer a person adds a receipt to get. Only for a
+ * date that has not passed — a passed one has `passedDeadline`'s sentence.
+ */
+export function answerLeft(days: number): string {
+  if (days <= 0) return 'that is today';
+  if (days === 1) return 'that is tomorrow';
+  return `${days} days from today`;
+}
