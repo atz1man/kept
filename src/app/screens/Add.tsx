@@ -807,7 +807,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
               {deadlineShut ? 'Its return window' : deadlineGone ? 'Earliest it could have closed' : 'Send it back by'}
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 2 }}>
-              <span className="k-display" style={{ fontFamily: font.figures, fontSize: 28, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1.1, color: deadlineShut ? color.danger : deadlineGone ? color.ink : color.accentInk }}>
+              <span className="k-display" style={{ fontFamily: font.figures, fontVariantNumeric: 'proportional-nums', fontSize: 28, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1.1, color: deadlineShut ? color.danger : deadlineGone ? color.ink : color.accentInk }}>
                 {deadlineShut ? 'has closed' : deadline}
               </span>
               {!deadlineGone && (

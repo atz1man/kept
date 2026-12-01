@@ -8,7 +8,8 @@ import { Pressable } from './Pressable';
 
 /**
  * The last twelve months in three figures, at the foot of the list: what
- * came back, what is still covered, and the cover that runs out next.
+ * came back ("Refunded", not "Money back": that exact line is the celebration
+ * screen's, and how the sweeps tell the two apart), what is still covered, and the cover that runs out next.
  *
  * Every row above is one purchase. This is the sum of them, and the answer
  * to whether the app is earning its place — said from receipts already held.
@@ -17,7 +18,7 @@ import { Pressable } from './Pressable';
 export function YearCard({ year, today, onOpen }: { year: YearSummary; today: Date; onOpen: (id: string) => void }) {
   const tile = { flex: '1 1 130px', minWidth: 0, background: color.surfaceAlt, borderRadius: radius.card, padding: '12px 14px' } as const;
   const label = { fontSize: 12.5, fontWeight: 600, color: color.muted } as const;
-  const figure = { fontFamily: font.figures, fontSize: 24, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.15, marginTop: 2, color: color.ink } as const;
+  const figure = { fontFamily: font.figures, fontVariantNumeric: 'proportional-nums', fontSize: 24, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.15, marginTop: 2, color: color.ink } as const;
   const note = { fontSize: 12.5, lineHeight: 1.4, color: color.body, marginTop: 2 } as const;
   const next = year.nextToEnd;
   const [nextDate] = next ? fmtDatesTogether([next.stage.ends], today) : [''];
@@ -31,13 +32,13 @@ export function YearCard({ year, today, onOpen }: { year: YearSummary; today: Da
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
         <div style={tile}>
-          <div style={label}>Money back</div>
-          <div data-year-figure="recovered" style={figure}>{money(year.recovered)}</div>
+          <div style={label}>Refunded</div>
+          <div data-year-figure="recovered" className="k-display" style={figure}>{money(year.recovered)}</div>
           <div style={note}>{year.returns === 0 ? 'No returns yet' : year.returns === 1 ? 'from 1 return' : `from ${year.returns} returns`}</div>
         </div>
         <div style={tile}>
           <div style={label}>Still covered</div>
-          <div data-year-figure="covered" style={figure}>{year.covered === 1 ? '1 thing' : `${year.covered} things`}</div>
+          <div data-year-figure="covered" className="k-display" style={figure}>{year.covered === 1 ? '1 thing' : `${year.covered} things`}</div>
           <div style={note}>{year.covered === 0 ? 'Nothing under cover now' : `worth ${money(year.coveredValue)}, by a guarantee or the law`}</div>
         </div>
       </div>
