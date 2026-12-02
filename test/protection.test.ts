@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, fromISODate, toISODate } from '../src/lib/dates';
 import { COOLING_OFF_DAYS, firstToClose, presumedFaultEnds, REJECT_DAYS } from '../src/lib/legal';
-import { nextToEnd, protectionStages, remainingWords } from '../src/lib/protection';
+import { mayStillRun, nextToEnd, protectionStages, remainingWords } from '../src/lib/protection';
 import { derive } from '../src/lib/receipts';
 import type { Receipt } from '../src/lib/types';
 
@@ -83,5 +83,22 @@ describe('whose rule it is', () => {
   it('writes a shop ending in s the way the rest of the app does', () => {
     const s = protectionStages(base, TODAY, derive(base, TODAY));
     expect(s.find((x) => x.key === 'shop')?.source).toBe('Currys’ own returns window');
+  });
+});
+
+describe('a date that was only the earliest it could end', () => {
+  it('is never called ended once it has passed: it may still be running', () => {
+    // Bought online, arrival not recorded: the legal clocks run from a day nobody has given.
+    const online = { ...base, distance: true } as Receipt;
+    const later = addDays(TODAY, 40);
+    const s = protectionStages(online, later, derive(online, later));
+    const reject = s.find((x) => x.key === 'reject')!;
+    expect(reject.live).toBe(false);
+    expect(mayStillRun(reject)).toBe(true);
+    // With the arrival day known, the same date is certain, and ended is ended.
+    const known = { ...online, arrivedOn: '2026-11-18' } as Receipt;
+    const k = protectionStages(known, later, derive(known, later)).find((x) => x.key === 'reject')!;
+    expect(k.live).toBe(false);
+    expect(mayStillRun(k)).toBe(false);
   });
 });

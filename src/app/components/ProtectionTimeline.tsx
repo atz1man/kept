@@ -1,6 +1,6 @@
 import { color, font, radius, shadow } from '../../tokens';
 import { fmtDatesTogether } from '../../lib/dates';
-import { nextToEnd, remainingWords, type ProtectionStage } from '../../lib/protection';
+import { mayStillRun, nextToEnd, remainingWords, type ProtectionStage } from '../../lib/protection';
 
 /**
  * Every clock on a purchase, drawn on one line in the order they run out,
@@ -68,12 +68,13 @@ export function ProtectionTimeline({ stages, today }: { stages: readonly Protect
                       color: s.live ? color.ink : color.body,
                     }}
                   >
-                    {remainingWords(s.daysLeft)}
+                    {mayStillRun(s) ? 'May have ended' : remainingWords(s.daysLeft)}
                   </div>
                 </div>
                 <div style={{ fontSize: 13, lineHeight: 1.45, color: s.live ? color.bodyStrong : color.muted, marginTop: 2 }}>
-                  {s.live ? (s.hedged ? 'Until at least ' : 'Until ') : 'Ended '}
+                  {s.live ? (s.hedged ? 'Until at least ' : 'Until ') : mayStillRun(s) ? 'No earlier than ' : 'Ended '}
                   {dates[i]}
+                  {mayStillRun(s) && ' — add the day it arrived to know'}
                   {isNext && stages.length > 1 && <span style={{ color: color.accentInk, fontWeight: 600 }}> · next to end</span>}
                 </div>
                 <div style={{ fontSize: 12.5, lineHeight: 1.45, color: color.muted, marginTop: 1 }}>{s.source}</div>

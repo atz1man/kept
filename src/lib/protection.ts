@@ -75,6 +75,16 @@ export function protectionStages(r: Receipt, today: Date, d: DerivedReceipt): Pr
     .map(({ s }) => s);
 }
 
+/**
+ * Past its date, but the date was only the earliest it could end: an online
+ * order with no arrival day recorded, or a shop that counts from delivery.
+ * It may still be running, and the screen must not call it ended — the same
+ * care `passedDeadline` takes on the Add card and the ring takes with "open?".
+ */
+export function mayStillRun(s: ProtectionStage): boolean {
+  return !s.live && s.hedged;
+}
+
 /** The first stage still running: the one the screen should point at. */
 export function nextToEnd(stages: readonly ProtectionStage[]): ProtectionStage | null {
   return stages.find((s) => s.live) ?? null;
