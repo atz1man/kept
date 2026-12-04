@@ -91,6 +91,18 @@ export const CHRISTMAS: readonly ChristmasExtension[] = [
   // both, so it is left to the ordinary window, which is the cautious reading.
   { store: 'Dune London', boughtFrom: '2026-11-09', boughtTo: '2026-12-13', returnBy: '2027-01-11', appliesTo: 'all', checkedOn: '2026-11-22' },
   { store: 'Beaverbrooks', boughtFrom: '2026-10-18', boughtTo: '2026-12-06', returnBy: '2027-01-04', appliesTo: 'all', excludes: 'Not for made-to-order or personalised items, gift cards or pre-owned items.', checkedOn: '2026-11-22' },
+  // Third pass, 1 December 2026 (store/retailer-check/2026-12-01-christmas.md).
+  // Apple's dates are of RECEIPT, online only, not on finance: a condition,
+  // so the date is said and the deadline is left alone.
+  { store: 'Apple', boughtFrom: '2026-11-06', boughtTo: '2026-12-25', returnBy: '2027-01-08', appliesTo: 'online', condition: 'online orders that arrived by 25 December, not on finance,', checkedOn: '2026-12-01' },
+  { store: 'Blacks', boughtFrom: '2026-11-01', returnBy: '2027-01-24', appliesTo: 'all', excludes: 'Blacks says its normal exclusions apply.', checkedOn: '2026-12-01' },
+  { store: 'Millets', boughtFrom: '2026-11-01', returnBy: '2027-01-24', appliesTo: 'all', excludes: 'Millets says its normal exclusions apply.', checkedOn: '2026-12-01' },
+  { store: 'Go Outdoors', boughtFrom: '2026-11-01', returnBy: '2027-01-24', appliesTo: 'all', excludes: 'Go Outdoors says its normal exclusions apply.', checkedOn: '2026-12-01' },
+  { store: 'Matalan', boughtFrom: '2026-10-01', boughtTo: '2026-12-31', returnBy: '2027-01-31', appliesTo: 'all', condition: 'Matalan-branded items', checkedOn: '2026-12-01' },
+  { store: 'Mint Velvet', boughtFrom: '2026-11-10', boughtTo: '2026-12-24', returnBy: '2027-01-31', appliesTo: 'all', checkedOn: '2026-12-01' },
+  // In its shops a sale item gets an exchange or a gift card, not a refund: online only.
+  { store: 'Office', boughtFrom: '2026-11-09', boughtTo: '2026-12-07', returnBy: '2027-01-05', appliesTo: 'online', checkedOn: '2026-12-01' },
+  { store: 'Samsung', boughtFrom: '2026-11-04', boughtTo: '2026-12-23', returnBy: '2027-01-14', appliesTo: 'online', checkedOn: '2026-12-01' },
 ];
 
 /** The extension that covers this purchase, conditional or not, or null. */
