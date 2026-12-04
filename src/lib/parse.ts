@@ -1435,11 +1435,21 @@ const REFUND_WORD = /\brefund(?:ed|s)?\b/i;
  * "Cancelled", not "cancel": "cancel any time" is a subscription's selling.
  */
 const CANCELLED = /\bcancell?(?:ed|ation)\b/i;
+/*
+ * "We've got your return", "Your return request", "Your return is on its way
+ * back to us", a credit note: January's emails, about something going or gone
+ * back. Each was read as a new purchase, with a fresh return window on the
+ * thing just returned. Narrow on purpose — "your return is/has/was/request/
+ * label", never a bare "return": an order email that says "Start your return
+ * here" or "Returns are free" is a purchase's.
+ */
+const RETURN_NOTICE =
+  /\byour\s+return\s+(?:is|has|was|request|label)\b|\bwe(?:['’]ve|\s+have)\s+(?:got|received)\s+your\s+return\b|^credit\s+note\b/i;
 const REFUND_SELLING = /\b(?:free|easy|hassle|polic(?:y|ies)|within\s+\d+\s+days)\b/i;
 
 function readsAsRefund(text: string): boolean {
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-  if (lines.slice(0, 4).some((l) => (REFUND_WORD.test(l) || CANCELLED.test(l)) && !REFUND_SELLING.test(l))) return true;
+  if (lines.slice(0, 4).some((l) => (REFUND_WORD.test(l) || CANCELLED.test(l) || RETURN_NOTICE.test(l)) && !REFUND_SELLING.test(l))) return true;
   return lines.some((l) => /^refund$/i.test(l));
 }
 
