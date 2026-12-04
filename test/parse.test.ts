@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays, toISODate } from '../src/lib/dates';
 import { money } from '../src/lib/money';
 import { compiledAliasPatterns, parseReceiptText, UNKNOWN_STORE_WINDOW_DAYS } from '../src/lib/parse';
+import { fromScan } from '../src/lib/receipt-scan';
 
 const TODAY = new Date(2026, 7, 28); // Friday 28 August 2026
 
@@ -835,6 +836,9 @@ describe('what was bought', () => {
     expect(two.lines).toEqual([{ item: 'LEGO Star Wars set', pence: 8499 }, { item: 'LEGO Technic set', pence: 4999 }]);
     // A name that merely contains one of the words keeps it.
     expect(parse('Argos\nNow TV Smart Stick £24.99\nTotal £24.99').item).toBe('Now TV Smart Stick');
+    // A till slip writes the comparison without a £: only the last figure gets one.
+    expect(parse(fromScan('ARGOS\n28/09/2026\nTOWER KETTLE\nWAS 39.99 NOW 24.99   24.99\nTOTAL   24.99')).item).toBe('TOWER KETTLE');
+    expect(parse('Boots\nNow 2 pack toothbrush heads £12.00\nTotal £12.00').item).toBe('Now 2 pack toothbrush heads');
   });
 
   it('names a line of a split order after the thing, not where its parcel is', () => {

@@ -1098,7 +1098,13 @@ const NOT_AN_ITEM = /\b(?:sub[\s-]?total|total|delivery|shipping|postage|p&p|vat
  * comparison on its own line under the product named the receipt "Was Now",
  * and one that put it on the product's line named it "No7 gift set RRP save".
  */
-const PRICE_TALK = /\b(?:was|now(?:\s+only)?|rrp|(?:you\s+)?save|reduced\s+from|only)\s*:?\s*£\s?[\d,.]+/gi;
+const PRICE_TALK = /\b(?:was|now(?:\s+only)?|rrp|(?:you\s+)?save|reduced\s+from|only)\s*:?\s*(?:£\s?[\d,.]+|\d[\d,]*\.\d{2}\b)/gi;
+/*
+ * The bare-figure half is a till slip's: "WAS 39.99 NOW 24.99   24.99", where
+ * the scan reader puts a £ on the line's last figure only, and the slip's
+ * kettle was named "WAS 39.99 NOW 24.99". Two decimals, so "Now 2 pack"
+ * keeps its name.
+ */
 
 /*
  * "Deals from £5", "starting at £9.99", "up to £50 off": a price a banner
