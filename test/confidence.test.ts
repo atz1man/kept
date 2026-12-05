@@ -304,6 +304,27 @@ describe('a refund pasted as if it were a purchase', () => {
     for (const p of [banner, footer]) expect(p.refund).toBe(false);
   });
 
+  it('reads a return in progress, and a credit note, as money coming back', () => {
+    // January's emails. Each was saved as a purchase, with a new window on the thing just returned.
+    for (const text of [
+      'ASOS\nWe’ve got your return\nOrder No. 456789123\nReturned items: Puffer jacket £80.00\nWe’ll refund £80.00 to your original payment method.',
+      "ASOS\nWe've got your return\nOrder No. 456789123\nPuffer jacket £80.00",
+      'Zara\nYour return request\nOrder number 98765\nRequested on 3 October 2026\nWool coat £129.00',
+      'Next\nYour return is on its way back to us\nOrder 12345678\nKnit jumper £35.00\nTotal £35.00',
+      'Currys\nCredit note\nOriginal order 1234567890\n3 October 2026\nSony headphones £249.00\nTotal credited £249.00',
+    ]) {
+      const p = parse(text);
+      expect(p.refund, text.split('\n')[1]).toBe(true);
+      expect(toCheck(p).amount).toBe('refund');
+    }
+    // An order that offers the way back, or sells its returns, is still a purchase.
+    for (const text of [
+      'Argos\nThank you for your order\nStart your return here if you change your mind\nOrder date: 2 October 2026\nKettle £29.99\nTotal £29.99',
+      'John Lewis\nReturns are free on every order\nThank you for your order\nOrder date: 2 October 2026\nTotal £49.00',
+      'Next\nThank you for your order\nYou can return your item within 28 days\nOrder date: 2 October 2026\nTotal £35.00',
+    ]) expect(parse(text).refund, text.split('\n')[2]).toBe(false);
+  });
+
   it('is not anything in the order-email corpus', () => {
     expect(ORDER_EMAILS.filter((e) => parse(e.text).refund).map((e) => e.name)).toEqual([]);
   });
