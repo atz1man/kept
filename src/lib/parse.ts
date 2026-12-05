@@ -9,6 +9,9 @@ import { ALIASES_BY_LENGTH, type StorePolicy } from './stores';
  * rather than a model call, and it is why every rule below has to be
  * defensible on its own.
  */
+/** What a paste is when it is not a thing that could be sent back. */
+export type NotGoods = 'food' | 'travel' | 'tickets' | 'subscription';
+
 export interface ParsedReceipt {
   store: string | null;
   policy: StorePolicy | null;
@@ -59,6 +62,14 @@ export interface ParsedReceipt {
    * on the page (a delivery threshold in the footer), so the card says so.
    */
   foreignTotal: boolean;
+  /**
+   * The paste reads as something with no return window at all — a takeaway,
+   * a journey, a ticket, a subscription — or null. Each was saved with a
+   * 28-day window and, bought online, a right to cancel: rights that food,
+   * travel and tickets do not carry. The card says what it is, and the person
+   * decides (lib/confidence.ts).
+   */
+  notGoods: NotGoods | null;
   /**
    * How each figure was found — read off a label, or the best of several
    * candidates. What the Add card marks for checking (see lib/confidence.ts):
@@ -1454,6 +1465,47 @@ function readsAsRefund(text: string): boolean {
 }
 
 /*
+ * Who a paste is from, where that settles that nothing in it can go back:
+ * food delivered hot, a journey, a seat, a month of streaming. Read from the
+ * line a sender names itself on — the first four, at the START of the line —
+ * so "Uber" in a product title or "Vue" in a book's name is not one, and a
+ * shop that sells both (Apple) is decided by what the receipt is for, not by
+ * its name: "App Store", "iTunes" and "Google Play" are read a little further
+ * down, where those receipts put them.
+ *
+ * A short list of the senders people in the UK actually get these from, and
+ * three phrases no order for goods uses. It is not a classifier: something it
+ * misses is saved as it always was, with a window that says it is a guess.
+ */
+const NOT_GOODS_SENDERS: readonly [NotGoods, RegExp][] = [
+  ['food', /^(?:your\s+)?(?:deliveroo|uber\s?eats|just\s?eat)\b/i],
+  ['travel', /^(?:your\s+)?(?:uber|bolt|trainline|lner|avanti|national\s+rail|tfl|easyjet|ryanair|british\s+airways)\b/i],
+  ['tickets', /^(?:your\s+)?(?:odeon|vue|cineworld|ticketmaster|eventbrite|see\s+tickets)\b/i],
+  ['subscription', /^(?:your\s+)?(?:netflix|spotify|disney\+|audible)\b/i],
+];
+const DIGITAL_STORE = /\b(?:app\s+store|itunes|google\s+play)\b/i;
+const NOT_GOODS_PHRASES: readonly [NotGoods, RegExp][] = [
+  ['subscription', /\b(?:membership|subscription)\s+(?:has\s+)?(?:been\s+)?renewed\b/i],
+  ['travel', /\btrip\s+fare\b/i],
+  ['travel', /\bbooking\s+reference\b.*\b[A-Z0-9]{6,}\b/],
+];
+
+function readsAsNotGoods(text: string): NotGoods | null {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  for (const l of lines.slice(0, 4)) {
+    // A line with a price on it is something sold, not who is writing:
+    // "Audible gift card £20.00" at Argos is a purchase.
+    if (/£\s?\d/.test(l)) continue;
+    for (const [kind, sender] of NOT_GOODS_SENDERS) if (sender.test(l)) return kind;
+  }
+  if (lines.slice(0, 8).some((l) => DIGITAL_STORE.test(l))) return 'subscription';
+  for (const l of lines.slice(0, 8)) {
+    for (const [kind, phrase] of NOT_GOODS_PHRASES) if (phrase.test(l)) return kind;
+  }
+  return null;
+}
+
+/*
  * A total line priced in euros or dollars. Line by line, and never a line
  * that also says £ or GBP: Decathlon's UK tills print "TOTAL EUR/GBP" over a
  * pound total. Measured over every order email, audit case and till slip in
@@ -1499,6 +1551,7 @@ export function parseReceiptText(raw: string, today: Date = new Date()): ParseOu
       lines: pickLines(text, policy, amount),
       refund: readsAsRefund(text),
       foreignTotal: totalInAnotherCurrency(text),
+      notGoods: readsAsNotGoods(text),
       how: { amount: total?.how ?? null, purchasedOn: picked?.how ?? null, store: shop?.how ?? null },
     },
   };
