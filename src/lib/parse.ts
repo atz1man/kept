@@ -288,7 +288,18 @@ function pickAmount(text: string): PickedTotal {
   for (const m of text.matchAll(PAID_LABEL)) {
     found.push({ value: pence(m), rank: 3, index: m.index!, end: m.index! + m[0].length });
   }
-  const usable = found.filter((t) => t.rank > 0).sort((a, b) => a.index - b.index);
+  /*
+   * A total of nothing is not what the goods cost. A till prints "BALANCE DUE
+   * £0.00" under the total once the card has gone through, and an order paid
+   * with a gift card ends "Total to pay £0.00" — both rank as the money that
+   * left, both come last, and both won: a £25 kettle and an £89 jumper were
+   * saved at £0.00 with nothing on the card to say so. What comes back on a
+   * return is what the thing cost, so a zero stands aside for any total that
+   * is not zero; where zero is the only total printed, the largest figure in
+   * the paste is taken instead and the card marks it as that.
+   */
+  const paidFor = found.filter((t) => t.value > 0);
+  const usable = paidFor.filter((t) => t.rank > 0).sort((a, b) => a.index - b.index);
   if (usable.length > 0) {
     const top = Math.max(...usable.map((t) => t.rank));
     const chosen = usable.filter((t) => t.rank === top).pop()!;
@@ -301,8 +312,8 @@ function pickAmount(text: string): PickedTotal {
     const disputed = usable.some((t) => t.value !== chosen.value && (t.rank >= chosen.rank || t.index > chosen.index));
     return { value: chosen.value, how: disputed ? 'several' : chosen.rank === 1 ? 'part' : 'label', end: chosen.end };
   }
-  if (found.length > 0) {
-    const first = found.sort((a, b) => a.index - b.index)[0];
+  if (paidFor.length > 0) {
+    const first = paidFor.sort((a, b) => a.index - b.index)[0];
     return { value: first.value, how: 'named', end: null };
   }
   const all = amountsIn(text);
