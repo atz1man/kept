@@ -38,7 +38,8 @@ export type CheckWhy =
   | 'shop-in-passing'
   | 'misread-print'
   | 'refund'
-  | 'other-currency';
+  | 'other-currency'
+  | 'not-goods';
 
 /*
  * The shop is marked too. It never was, and of the audit's 65 order emails
@@ -129,7 +130,10 @@ export function toCheck(p: ParsedReceipt, unsure: readonly UnsureWord[] = [], mi
     else if (misreadAs(misread, 'purchasedOn', (m) => dayMonth(m.as) === `${day}${month}`)) out.purchasedOn = 'misread-print';
     else if (readOffUnsure(unsure, `${day}${month}`, DATE_UNSURE_BELOW)) out.purchasedOn = 'unclear-print';
   }
-  if (p.store !== null) {
+  // Before the shop is weighed at all: who it is from is the point. A
+  // takeaway or a train ticket was saved with a return window nobody has.
+  if (p.notGoods) out.store = 'not-goods';
+  else if (p.store !== null) {
     if (p.how.store === 'several') out.store = 'several-shops';
     else if (p.how.store === 'mention') out.store = 'shop-in-passing';
     else if (misreadAs(misread, 'store', (m) => m.as === p.store)) out.store = 'misread-print';
@@ -162,6 +166,8 @@ export function checkWords(field: keyof Checks, why: CheckWhy): string {
       return 'Written in figures that also read month first — check the day and the month.';
     case 'several-shops':
       return 'It names more than one shop, so this is the likeliest.';
+    case 'not-goods':
+      return 'This reads as food, travel, a ticket or a subscription — not something with a return window. Save it only if it is a thing you could send back.';
     case 'shop-in-passing':
       return 'The shop is only named in passing, not as who the email is from.';
     case 'misread-print':
