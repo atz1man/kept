@@ -860,6 +860,22 @@ describe('what was bought', () => {
     }
   });
 
+  it('never saves a receipt at the nothing left to pay', () => {
+    // A till's balance line once the card has gone through.
+    const till = parse('Argos\nOrder placed 2 December 2026\nKettle £25.00\nTotal £25.00\nBalance due £0.00');
+    expect(till.amount).toBe(2500);
+    expect(till.how.amount).toBe('label');
+    // Paid with a gift card: the jumper still cost what it cost.
+    const gift = parse('Marks & Spencer\nOrder confirmed 29 November 2026\nCashmere jumper £89.00\nOrder total £89.00\nGift card -£89.00\nTotal to pay £0.00');
+    expect(gift.amount).toBe(8900);
+    // Zero is the only total printed: the largest figure, and marked as that.
+    const voucher = parse('John Lewis\nOrder date: 30 November 2026\nAnker USB-C cable £9.99\nVoucher applied -£9.99\nAmount paid £0.00');
+    expect(voucher.amount).toBe(999);
+    expect(voucher.how.amount).toBe('largest');
+    // A zero beside the total is still not a second total to argue with.
+    expect(parse('Next\nOrdered 1 December 2026\nScarf £18.00\nDelivery £0.00\nTotal £18.00').how.amount).toBe('label');
+  });
+
   it('never offers gift wrap as something bought', () => {
     const ms = parse('M&S\nOrder date: 20/09/2026\nCashmere scarf £49.00\nLeather gloves £35.00\nGift wrap £4.00\nGift message £0.00\nTotal £88.00');
     expect(ms.lines.map((l) => l.item)).toEqual(['Cashmere scarf', 'Leather gloves']);

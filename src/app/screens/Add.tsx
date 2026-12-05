@@ -237,7 +237,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
     focusFirstField.current = true;
     setParsed({
       store: null, policy: null, amount: null, purchasedOn: toISODate(today), dateFound: false,
-      arrivedOn: null, dispatchedOn: null, windowDays: UNKNOWN_STORE_WINDOW_DAYS, item: null, orderRef: null, lines: [], refund: false, foreignTotal: false,
+      arrivedOn: null, dispatchedOn: null, windowDays: UNKNOWN_STORE_WINDOW_DAYS, item: null, orderRef: null, lines: [], refund: false, foreignTotal: false, notGoods: null,
       how: { amount: null, purchasedOn: null, store: null },
     });
     setError(false);

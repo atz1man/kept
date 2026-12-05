@@ -330,6 +330,48 @@ describe('a refund pasted as if it were a purchase', () => {
   });
 });
 
+describe('a paste that is not a thing to send back', () => {
+  /*
+   * A takeaway, a journey, a seat, a month of streaming: each was saved with
+   * a 28-day window and nothing on the card to say it has none. Seven of
+   * seven, measured on 5 December.
+   */
+  const NOT_GOODS: [string, string, string][] = [
+    ['food', 'Deliveroo', 'Deliveroo\nYour order from Wagamama is on its way\nOrder #4521\n4 October 2026\nChicken katsu curry £13.50\nTotal £15.99'],
+    ['food', 'Uber Eats', 'Uber Eats\nThanks for ordering, Sam\n3 October 2026\n1 x Half chicken £9.25\nTotal £11.74'],
+    ['travel', 'Trainline', 'Trainline\nYour booking confirmation\nBooking reference: ABC123XYZ\n2 October 2026\nAdvance Single £42.50\nTotal £42.50'],
+    ['travel', 'Uber', 'Uber\nThanks for riding, Sam\n4 October 2026\nTrip fare £14.20\nTotal £14.20'],
+    ['subscription', 'Netflix', 'Netflix\nYour membership has renewed\n1 October 2026\nStandard plan £10.99\nTotal £10.99'],
+    ['subscription', 'App Store', 'Apple\nReceipt\nDATE 2 Oct 2026\nApp Store\niCloud+ 200GB (Monthly) £2.99\nTOTAL £2.99'],
+    ['tickets', 'Odeon', 'Odeon\nYour tickets\nBooking ref 998877\n5 October 2026 19:30\n2 x Adult ticket £12.00\nTotal £24.00'],
+    ['food', 'Your Deliveroo receipt', 'Your Deliveroo receipt\n4 October 2026\nPad thai £11.00\nTotal £13.49'],
+  ];
+
+  it.each(NOT_GOODS)('reads %s from %s as that, and says so beside the shop', (kind, _from, text) => {
+    const p = parse(text);
+    expect(p.notGoods).toBe(kind);
+    expect(toCheck(p).store).toBe('not-goods');
+    expect(checkWords('store', 'not-goods')).toMatch(/not something with a return window/);
+  });
+
+  it('is not a purchase of goods that names one of them', () => {
+    for (const text of [
+      // Apple the shop, selling a thing.
+      'Apple Store\nOrder date: 2 October 2026\nAirPods Pro £229.00\nTotal £229.00',
+      // A brand at the start of a line that has a price: something sold.
+      'Argos\nAudible gift card £20.00\nTotal £20.00',
+      'Argos\nNow TV Smart Stick £24.99\nTotal £24.99',
+      // The word further down an order, or inside a product's name.
+      'Currys\nOrder date: 2 October 2026\nNetflix-ready smart TV £399.00\nTotal £399.00',
+      'John Lewis\nThank you for your order\nOrder date: 2 October 2026\nUber-soft throw £35.00\nTotal £35.00',
+    ]) expect(parse(text).notGoods, text.split('\n').slice(0, 2).join(' / ')).toBeNull();
+  });
+
+  it('is nothing in the order-email corpus', () => {
+    expect(ORDER_EMAILS.filter((e) => parse(e.text).notGoods).map((e) => e.name)).toEqual([]);
+  });
+});
+
 describe('a total in another currency', () => {
   /*
    * A Zara order placed in euros, with "Free delivery on orders over £50 in
