@@ -876,6 +876,15 @@ describe('what was bought', () => {
     expect(parse('Next\nOrdered 1 December 2026\nScarf £18.00\nDelivery £0.00\nTotal £18.00').how.amount).toBe('label');
   });
 
+  it('saves an order with a deposit at what it cost, not what is still owed', () => {
+    const sofa = parse('DFS\nOrder date 1 December 2026\nZinc 3 seater sofa £1,299.00\nOrder total £1,299.00\nDeposit paid £129.90\nBalance due £1,169.10');
+    expect(sofa.amount).toBe(129900);
+    expect(sofa.how.amount).toBe('several');
+    // A discount is not a deposit: the figure charged is still the one.
+    const promo = parse('Next\nOrdered 1 December 2026\nWool coat £95.00\nOrder total £95.00\nPromo code -£10.00\nTotal to pay £85.00');
+    expect(promo.amount).toBe(8500);
+  });
+
   it('never offers gift wrap as something bought', () => {
     const ms = parse('M&S\nOrder date: 20/09/2026\nCashmere scarf £49.00\nLeather gloves £35.00\nGift wrap £4.00\nGift message £0.00\nTotal £88.00');
     expect(ms.lines.map((l) => l.item)).toEqual(['Cashmere scarf', 'Leather gloves']);
