@@ -285,6 +285,9 @@ function rankTotal(before: string[] | null, tail: string): TotalRank {
   return rank;
 }
 
+/** A payment split into a deposit and a balance. */
+const DEPOSIT = /\bdeposit\b/i;
+
 type Picked<T, H> = { value: T; how: H } | null;
 
 /** The figure chosen, and where its line ends — what follows it is the email's footer. */
@@ -313,7 +316,21 @@ function pickAmount(text: string): PickedTotal {
   const usable = paidFor.filter((t) => t.rank > 0).sort((a, b) => a.index - b.index);
   if (usable.length > 0) {
     const top = Math.max(...usable.map((t) => t.rank));
-    const chosen = usable.filter((t) => t.rank === top).pop()!;
+    let chosen = usable.filter((t) => t.rank === top).pop()!;
+    /*
+     * A deposit splits the money in two, and the last "due" is what is still
+     * owed: "Order total £1,299.00 · Deposit paid £129.90 · Balance due
+     * £1,169.10" was saved at £1,169.10 — the sofa less its deposit — and
+     * nothing marked it. A discount also leaves the paid figure below the
+     * order's total, so the word is what tells them apart: where the paste
+     * speaks of a deposit and the order's own total is the larger, that total
+     * is what the thing cost. The smaller figure still disagrees with it, so
+     * the card marks the choice.
+     */
+    if (chosen.rank === 3 && DEPOSIT.test(text)) {
+      const whole = usable.filter((t) => t.rank === 2 && t.value > chosen.value).pop();
+      if (whole) chosen = whole;
+    }
     /*
      * Still a choice when another total disagrees and the ranking did not
      * settle it — one of the same rank, or a lesser one printed AFTER the
