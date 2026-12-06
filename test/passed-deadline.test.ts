@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { passedDeadline } from '../src/lib/passed-deadline';
+import { answerLeft, passedDeadline } from '../src/lib/passed-deadline';
 import { addDays } from '../src/lib/dates';
 
 const TODAY = new Date(2026, 9, 19);
@@ -23,5 +23,15 @@ describe('a deadline already gone, on the add card', () => {
     expect(said).not.toMatch(/closed \d|closed yesterday/);
     expect(said).toMatch(/earliest/);
     expect(passedDeadline(addDays(TODAY, 3), TODAY, true)).toBeNull();
+  });
+});
+
+describe('how long the answer at the top of the add card leaves', () => {
+  it('names today and tomorrow, and counts from there', () => {
+    expect([0, 1, 2, 10, 365].map(answerLeft)).toEqual(['that is today', 'that is tomorrow', '2 days from today', '10 days from today', '365 days from today']);
+  });
+
+  it('never says "days left": that is the receipt screen\'s countdown, and this is a date being read out', () => {
+    for (let n = 0; n < 400; n += 3) expect(answerLeft(n)).not.toMatch(/left/);
   });
 });
