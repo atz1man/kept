@@ -885,6 +885,18 @@ describe('what was bought', () => {
     expect(promo.amount).toBe(8500);
   });
 
+  it('saves something bought on credit at its price, not the price plus interest', () => {
+    const washer = parse('AO\nOrdered 2 December 2026\nBosch washing machine £449.00\nTotal £449.00\nFinance: 24 payments of £22.10\nTotal payable £530.40');
+    expect(washer.amount).toBe(44900);
+    expect(washer.how.amount).toBe('several');
+    // Interest-free: both figures agree, and nothing is marked.
+    const tv = parse('Currys\nOrder date 1 December 2026\nLG OLED TV £1,099.00\nOrder total £1,099.00\n12 monthly payments of £91.58\nTotal amount payable £1,099.00');
+    expect(tv.amount).toBe(109900);
+    expect(tv.how.amount).toBe('label');
+    // No word of credit: the larger figure charged is delivery added, and stands.
+    expect(parse('Next\nOrdered 1 December 2026\nScarf £18.00\nOrder total £18.00\nTotal to pay £21.99').amount).toBe(2199);
+  });
+
   it('never offers gift wrap as something bought', () => {
     const ms = parse('M&S\nOrder date: 20/09/2026\nCashmere scarf £49.00\nLeather gloves £35.00\nGift wrap £4.00\nGift message £0.00\nTotal £88.00');
     expect(ms.lines.map((l) => l.item)).toEqual(['Cashmere scarf', 'Leather gloves']);
