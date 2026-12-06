@@ -686,6 +686,15 @@ describe('what an order email actually looks like', () => {
     expect(p.dateFound).toBe(false);
   });
 
+  it('reads a shop of two words from its web address', () => {
+    const jl = parse('Thanks for shopping with us!\nwww.johnlewis.com\nOrder date 1 December 2026\nToaster £45.00\nTotal £45.00');
+    expect(jl.store).toBe('John Lewis');
+    expect(parse('From: orders@email.marksandspencer.com\nOrder date 1 December 2026\nJumper £35.00\nTotal £35.00').store).toBe('M&S');
+    // Only as the address itself: not inside a longer name, and not without a domain.
+    expect(parse('Order date 1 December 2026\nnotjohnlewis.com\nToaster £45.00\nTotal £45.00').store).toBeNull();
+    expect(parse('Order date 1 December 2026\nref johnlewis 2291\nToaster £45.00\nTotal £45.00').store).toBeNull();
+  });
+
   it('takes a shop from a whole line at the top, not from a word elsewhere', () => {
     // The logo line an email opens with.
     expect(parse('NEXT\nThanks!\nTotal £55.00').store).toBe('Next');

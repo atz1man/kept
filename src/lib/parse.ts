@@ -1091,6 +1091,13 @@ function rankMention(doc: Doc, store: StorePolicy, start: number, end: number, h
   return cued ? 2 : 3;
 }
 
+/** Names of more than one word, as a web address writes them: "johnlewis", "marksandspencer". */
+const JOINED_NAMES: { joined: string; store: StorePolicy }[] = ALIASES_BY_LENGTH.flatMap(({ alias, store }) => {
+  const lower = alias.toLowerCase();
+  const joined = lower.replace(/[^\p{L}\p{N}]+/gu, '');
+  return joined !== lower && joined.length >= 5 ? [{ joined, store }] : [];
+});
+
 type ShopHow = 'clear' | 'several' | 'mention';
 
 /**
@@ -1121,6 +1128,25 @@ function pickStore(doc: Doc, totalEnd: number | null): { policy: StorePolicy; ho
       if (covered.some((c) => c.store !== store && start >= c.start && end <= c.end)) continue;
       covered.push({ start, end, store });
       const rank = rankMention(doc, store, start, end, heading, lastBodyLine);
+      if (rank === null) continue;
+      const had = best.get(store);
+      if (had === undefined || rank < had) best.set(store, rank);
+    }
+  }
+  /*
+   * A web address runs the shop's name together: "www.johnlewis.com" under a
+   * "Thanks for shopping with us!" named no shop at all, because the name
+   * Kept knows is two words. Read only where the run-together name is the
+   * address itself — ending at ".com" or ".co.uk", and starting the host or
+   * a part of it — and ranked like any other mention beside a domain.
+   */
+  for (const { joined, store } of JOINED_NAMES) {
+    let from = doc.lower.indexOf(joined);
+    for (let seen = 0; from >= 0 && seen < MAX_MENTIONS; seen++, from = doc.lower.indexOf(joined, from + 1)) {
+      const end = from + joined.length;
+      if (from > 0 && /[\p{L}\p{N}-]/u.test(doc.text[from - 1])) continue;
+      if (!DOMAIN_AFTER.test(doc.text.slice(end, end + 8))) continue;
+      const rank = rankMention(doc, store, from, end, heading, lastBodyLine);
       if (rank === null) continue;
       const had = best.get(store);
       if (had === undefined || rank < had) best.set(store, rank);
