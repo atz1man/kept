@@ -287,6 +287,8 @@ function rankTotal(before: string[] | null, tail: string): TotalRank {
 
 /** A payment split into a deposit and a balance. */
 const DEPOSIT = /\bdeposit\b/i;
+/** Bought on credit: the amount payable carries interest the shop never refunds. */
+const ON_CREDIT = /\b(?:finance|instal?ments?|monthly payments?|payments of|apr|interest)\b/i;
 
 type Picked<T, H> = { value: T; how: H } | null;
 
@@ -330,6 +332,18 @@ function pickAmount(text: string): PickedTotal {
     if (chosen.rank === 3 && DEPOSIT.test(text)) {
       const whole = usable.filter((t) => t.rank === 2 && t.value > chosen.value).pop();
       if (whole) chosen = whole;
+    }
+    /*
+     * Credit runs the other way: "Total £449.00 · 24 payments of £22.10 ·
+     * Total payable £530.40" was saved at £530.40, the washing machine plus
+     * two years of interest. A return gives back the price of the thing; the
+     * interest is the lender's. Where the paste speaks of finance and the
+     * order's own total is the smaller, that total is taken and marked.
+     */
+    if (chosen.rank === 3 && ON_CREDIT.test(text)) {
+      const paid = chosen.value;
+      const cash = usable.filter((t) => t.rank === 2 && t.value < paid).pop();
+      if (cash) chosen = cash;
     }
     /*
      * Still a choice when another total disagrees and the ranking did not
