@@ -246,6 +246,15 @@ describe('the day it arrived — read, never guessed', () => {
     expect(parse(text).arrivedOn).toBe('2026-08-13');
   });
 
+  it('reads the day a click-and-collect order was collected as the day it arrived', () => {
+    expect(parse('Argos order 10 Aug 2026 · £30.00 · Collected 13 Aug 2026').arrivedOn).toBe('2026-08-13');
+    expect(parse('Argos order 10 Aug 2026 · £30.00 · Picked up on 13 Aug 2026').arrivedOn).toBe('2026-08-13');
+    // Ready is not collected, and neither is a deadline to collect by.
+    expect(parse('Argos order 10 Aug 2026 · £30.00 · Ready to collect from 12 Aug 2026').arrivedOn).toBeNull();
+    expect(parse('Argos order 10 Aug 2026 · £30.00 · Can be collected from 12 Aug 2026').arrivedOn).toBeNull();
+    expect(parse('Argos order 10 Aug 2026 · £30.00 · Must be collected by 14 Aug 2026').arrivedOn).toBeNull();
+  });
+
   it('says nothing when the paste says nothing', () => {
     expect(parse('Argos · Total £64.99 · 12 Aug 2026').arrivedOn).toBeNull();
   });

@@ -667,8 +667,14 @@ const MONTH_FIRST_RECENT = 60;
  * so many words. The order emails it is asking someone to copy it out of say
  * "Delivered 27 August 2026" three lines above the total.
  */
+/*
+ * Collecting it is how a click-and-collect order lands: "Collected 3 December
+ * 2026" on an Argos order named no arrival, so the window ran from a date the
+ * shop does not count from. "Can be collected from 2 December" is the shop
+ * saying it is ready, not that anyone has it — the "be" before it is the tell.
+ */
 const DELIVERY_DATE_LABEL =
-  /\b(?:deliver(?:ed|y)(?:\s+date)?|date\s+deliver(?:ed|y)|arrived(?:\s+on)?)\b/gi;
+  /\b(?:deliver(?:ed|y)(?:\s+date)?|date\s+deliver(?:ed|y)|arrived(?:\s+on)?|(?<!\bbe\s)(?:collected|picked\s+up)(?:\s+on)?)\b/gi;
 
 /**
  * Words that turn a delivery date into a PROMISE of one.
@@ -734,7 +740,7 @@ function promised(text: string, labelStart: number, dateIndex: number): boolean 
  * Payment date: 1 October" read the payment date as the day it was delivered.
  */
 const ANOTHER_DATE_LABEL =
-  /\b(?:order(?:ed)?|placed|purchased?|bought|deliver(?:ed|y)|arrived|received|dispatch(?:ed)?|despatch(?:ed)?|shipped|payment|paid|invoice[ds]?|refund(?:ed)?)\b/i;
+  /\b(?:order(?:ed)?|placed|purchased?|bought|deliver(?:ed|y)|arrived|received|collected|dispatch(?:ed)?|despatch(?:ed)?|shipped|payment|paid|invoice[ds]?|refund(?:ed)?)\b/i;
 
 function claimedByAnother(between: string): boolean {
   return ANOTHER_DATE_LABEL.test(between);
