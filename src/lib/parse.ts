@@ -1207,6 +1207,16 @@ function onlyPriceTalk(segment: string): boolean {
   return !/[a-z]{3}/i.test(segment.replace(PRICE_TALK, '').replace(/£\s?[\d,.]+/g, ''));
 }
 
+/*
+ * What a till and a trade counter print around the name. "10245678 SONY
+ * WH-CH520 Headphones £39.00" is a stock code and then the thing — six digits
+ * or more, so "3 pack" and "2000W kettle" keep theirs — and "Emulsion paint
+ * 2.5L @ £18.00 each x2 £36.00" left "@ each x2" on the card once its prices
+ * were taken off.
+ */
+const STOCK_CODE = /^\d{6,}\s+(?=\S*[a-z])/i;
+const UNIT_PRICE_WORDS = /\s*@\s*(?:each\b)?|\s+each\b(?=\s*(?:[x×]\s?\d|$))|\s+[x×]\s?\d{1,2}\s*$/gi;
+
 /** Tidy a candidate: no bullets, no trailing price or separators, no runaway length. */
 /** Where a long product title is cut: the name of a receipt, not its catalogue entry. */
 const ITEM_SHORTENED_TO = 60;
@@ -1224,7 +1234,9 @@ function cleanItem(raw: string, long: 'shorten' | 'refuse' = 'refuse'): string |
     .replace(DELIVERY_STATUS, '')
     .replace(PRICE_TALK, '')
     .replace(/£\s?[\d,.]+/g, '')
+    .replace(UNIT_PRICE_WORDS, ' ')
     .replace(/^[\s•*·\-–—:|]+|[\s•*·\-–—:|,]+$/g, '')
+    .replace(STOCK_CODE, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
   if (s.length > 80 && long === 'shorten') {
@@ -1260,7 +1272,8 @@ function nameAbove(segments: string[], i: number, storeWords: string[]): string 
     const line = segments[j].trim();
     if (!line) continue;
     seen++;
-    if (ATTRIBUTE.test(line)) continue;
+    // "Qty: 2" between the name and its price is a detail of it, like its colour.
+    if (ATTRIBUTE.test(line) || LABEL_ONLY.test(line)) continue;
     if (/£\s?\d/.test(line) || NOT_AN_ITEM.test(line)) return null;
     const name = cleanItem(line, 'shorten');
     if (!name || LABEL_ONLY.test(name) || storeWords.includes(name.toLowerCase())) return null;
@@ -1309,6 +1322,8 @@ function pickOrderRef(text: string): string | null {
   return null;
 }
 
+const ENDS_IN_PRICE = /£\s?[\d,]+\.\d{2}\s*$/;
+
 function pickItem(text: string, store: StorePolicy | null): string | null {
   // "Item: Wool coat", "Product - Kettle", "Description: …"
   const labelled = /(?:^|\n|·)\s*(?:item|product|description)(?:\s+name)?\s*[:\-–]\s*([^\n·]+)/i.exec(text);
@@ -1327,7 +1342,9 @@ function pickItem(text: string, store: StorePolicy | null): string | null {
   const segments = text.split(/\n|·/);
   for (const [i, segment] of segments.entries()) {
     if (!/£\s?\d/.test(segment) || NOT_AN_ITEM.test(segment) || onlyQuotedPrices(segment)) continue;
-    const own = cleanItem(segment);
+    // A long line that ENDS in its price is a marketplace's product title, not
+    // a banner: cut to a name rather than leaving the receipt without one.
+    const own = cleanItem(segment, ENDS_IN_PRICE.test(segment) ? 'shorten' : 'refuse');
     const s = onlyPrice(segment)
       ? nameAboveBarePrice(segments, i, storeWords)
       : (own && LABEL_ONLY.test(own)) || onlyPriceTalk(segment) ? nameAbove(segments, i, storeWords) : own;

@@ -897,6 +897,20 @@ describe('what was bought', () => {
     expect(parse('Next\nOrdered 1 December 2026\nScarf £18.00\nOrder total £18.00\nTotal to pay £21.99').amount).toBe(2199);
   });
 
+  it('names the thing, not what a till prints around it', () => {
+    // A stock code before the name; a model number inside it stays.
+    expect(parse('Currys\nOrder date 1 December 2026\n10245678 SONY WH-CH520 Headphones £39.00\nTotal £39.00').item).toBe('SONY WH-CH520 Headphones');
+    expect(parse('Currys\nOrder date 1 December 2026\n2000W kettle £25.00\nTotal £25.00').item).toBe('2000W kettle');
+    // A unit price and a count.
+    expect(parse('B&Q\n02/12/2026\nEmulsion paint 2.5L @ £18.00 each x2 £36.00\nTOTAL £36.00').item).toBe('Emulsion paint 2.5L');
+    // The quantity on its own line between the name and its price.
+    expect(parse('Next\nOrdered 1 December 2026\nSocks 3 pack\nQty: 2\n£16.00\nTotal £16.00').item).toBe('Socks 3 pack');
+    // A marketplace title that ends in its price is cut to a name; a long banner is still refused.
+    const title = 'Anker 735 Charger (Nano II 65W), PPS 3-Port Fast Compact Foldable Charger for MacBook Pro/Air, iPad Pro, Galaxy S23, Dell XPS 13 and More';
+    expect(parse(`Amazon.co.uk\nOrder placed 1 December 2026\n${title} £39.99\nOrder total £39.99`).item).toBe('Anker 735 Charger (Nano II 65W), PPS 3-Port Fast Compact');
+    expect(parse(`Amazon.co.uk\nOrder placed 1 December 2026\nSpend £40.00 or more on selected chargers this week and get a further ten per cent off at the checkout today\nOrder total £39.99`).item).toBeNull();
+  });
+
   it('never offers gift wrap as something bought', () => {
     const ms = parse('M&S\nOrder date: 20/09/2026\nCashmere scarf £49.00\nLeather gloves £35.00\nGift wrap £4.00\nGift message £0.00\nTotal £88.00');
     expect(ms.lines.map((l) => l.item)).toEqual(['Cashmere scarf', 'Leather gloves']);
