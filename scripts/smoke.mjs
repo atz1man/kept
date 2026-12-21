@@ -3583,8 +3583,10 @@ results['a delivery date in the paste is read, not asked for'] =
     const s = JSON.parse(localStorage.getItem('kept.v1'));
     const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
     s.receipts = [
-      { id: 'lastday', store: 'ASOS', item: 'Running shoes', cat: 'clothing', amount: 6500,
-        purchasedOn: ago(28), windowDays: 28, policy: 'ASOS · 28 days', distance: false, status: 'active' },
+      // A shop that does not exist: ASOS takes November's orders back until
+      // 18 January, so from 14 December its "last day" here was not one.
+      { id: 'lastday', store: 'Corner Shoes', item: 'Running shoes', cat: 'clothing', amount: 6500,
+        purchasedOn: ago(28), windowDays: 28, policy: 'Corner Shoes · 28 days', distance: false, status: 'active' },
       { id: 'gonelong', store: 'Argos', item: 'Toaster', cat: 'kitchen', amount: 2999,
         purchasedOn: ago(400), windowDays: 30, policy: 'Argos · 30 days', distance: false, status: 'active' },
     ];
@@ -3609,7 +3611,7 @@ results['a delivery date in the paste is read, not asked for'] =
     await lastPage.waitForTimeout(300);
     return seen;
   };
-  const lastDay = await ring(/Running shoes.*?, ASOS, /);
+  const lastDay = await ring(/Running shoes.*?, Corner Shoes, /);
   const longGone = await ring(/Toaster.*?, Argos, /);
   results['the ring still shows something on the last day'] =
     // The danger red, `color.danger`: the number sits on a white card now, not ink.
