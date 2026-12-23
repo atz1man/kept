@@ -20,6 +20,12 @@ export interface ParsedReceipt {
   purchasedOn: string;
   /** True when the date was actually found rather than assumed. */
   dateFound: boolean;
+  /**
+   * The day the email was sent, off its own header, where no order date was
+   * found: `purchasedOn` is then this day rather than today, and still a guess
+   * the card asks about. Null when a date was found or there is no header.
+   */
+  emailSentOn: string | null;
   /** ISO date the paste said it was delivered, or null when it did not say. */
   arrivedOn: string | null;
   /**
@@ -884,6 +890,7 @@ interface Doc {
 const MAIL_HEADER_LINE = /^\s*(?:from|to|cc|bcc|date|sent|subject|reply-to):/i;
 const FROM_LINE = /^\s*from:/i;
 const SUBJECT_LINE = /^\s*subject:/i;
+const SENT_LINE = /^\s*(?:date|sent):/i;
 
 /*
  * A header block is a "From:" line and the header lines touching it, two or
@@ -938,6 +945,26 @@ function lineAt(doc: Doc, index: number): number {
 function inMailHeader(doc: Doc, index: number): boolean {
   const line = lineAt(doc, index);
   return doc.header.has(line) && !SUBJECT_LINE.test(doc.lines[line]);
+}
+
+/*
+ * The day the email was sent, as the guess when the email names no order date.
+ *
+ * A header's date is never READ as the purchase (above): it is as often the
+ * day of dispatch. But the guess was today, and a forwarded Argos order from
+ * nine days ago was then offered a deadline nine days too late, which is the
+ * direction that costs the refund. Nobody orders after the confirmation came,
+ * so the sent day is always the nearer guess, and the card still asks.
+ *
+ * The earliest header of a forwarded email: the top one is the day it was
+ * passed on, the one below it the day the shop wrote.
+ */
+function emailSent(doc: Doc, today: Date): Date | null {
+  const sent = datesIn(doc.text, today).filter((hit) => {
+    const line = lineAt(doc, hit.index);
+    return doc.header.has(line) && SENT_LINE.test(doc.lines[line]) && daysBetween(today, hit.date) <= 0;
+  });
+  return sent.length === 0 ? null : sent.reduce((a, hit) => (hit.date < a ? hit.date : a), sent[0].date);
 }
 
 /*
@@ -1168,7 +1195,7 @@ export const UNKNOWN_STORE_WINDOW_DAYS = 28;
  * Words that mark a line as money ABOUT the order rather than a thing in it.
  * A line carrying a price is an item only if it carries none of these.
  */
-const NOT_AN_ITEM = /\b(?:sub[\s-]?total|total|delivery|shipping|postage|p&p|vat|tax|discount|saving|savings|saved|promo|voucher|gift\s?card|gift\s?wrap(?:ping)?|gift\s+(?:message|bag)|payment|paid|card|visa|mastercard|amex|paypal|klarna|refund|balance|cash|change|tender(?:ed)?|contactless|order\s+(?:number|no|#|ref)|you\s+(?:paid|saved))\b/i;
+const NOT_AN_ITEM = /\b(?:sub[\s-]?total|total|delivery|shipping|postage|p&p|vat|tax|discount|coupons?|saving|savings|saved|promo|voucher|gift\s?card|gift\s?wrap(?:ping)?|gift\s+(?:message|bag)|payment|paid|card|visa|mastercard|amex|paypal|klarna|refund|balance|cash|change|tender(?:ed)?|contactless|order\s+(?:number|no|#|ref)|you\s+(?:paid|saved))\b/i;
 
 /*
  * The words a sale prints beside a price: "Was £379.00 Now £249.00", "RRP
@@ -1233,6 +1260,16 @@ function onlyPriceTalk(segment: string): boolean {
   return !/[a-z]{3}/i.test(segment.replace(PRICE_TALK, '').replace(/£\s?[\d,.]+/g, ''));
 }
 
+/*
+ * What a till and a trade counter print around the name. "10245678 SONY
+ * WH-CH520 Headphones £39.00" is a stock code and then the thing — six digits
+ * or more, so "3 pack" and "2000W kettle" keep theirs — and "Emulsion paint
+ * 2.5L @ £18.00 each x2 £36.00" left "@ each x2" on the card once its prices
+ * were taken off.
+ */
+const STOCK_CODE = /^\d{6,}\s+(?=\S*[a-z])/i;
+const UNIT_PRICE_WORDS = /\s*@\s*(?:each\b)?|\s+each\b(?=\s*(?:[x×]\s?\d|$))|\s+[x×]\s?\d{1,2}\s*$/gi;
+
 /** Tidy a candidate: no bullets, no trailing price or separators, no runaway length. */
 /** Where a long product title is cut: the name of a receipt, not its catalogue entry. */
 const ITEM_SHORTENED_TO = 60;
@@ -1250,7 +1287,9 @@ function cleanItem(raw: string, long: 'shorten' | 'refuse' = 'refuse'): string |
     .replace(DELIVERY_STATUS, '')
     .replace(PRICE_TALK, '')
     .replace(/£\s?[\d,.]+/g, '')
+    .replace(UNIT_PRICE_WORDS, ' ')
     .replace(/^[\s•*·\-–—:|]+|[\s•*·\-–—:|,]+$/g, '')
+    .replace(STOCK_CODE, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
   if (s.length > 80 && long === 'shorten') {
@@ -1269,9 +1308,23 @@ function cleanItem(raw: string, long: 'shorten' | 'refuse' = 'refuse'): string |
  * and Argos `Price: £59.99`, and those leftovers were the receipt's name — a
  * card reading "Qty: 1", and a basket split into two lines both called that.
  */
-const LABEL_ONLY = /^(?:qty|quantity|price|unit\s+price|item\s+price|each|cost|amount)\b[\s:x×\d]*$/i;
+const LABEL_ONLY = /^(?:(?:qty|quantity|price|unit\s+price|item\s+price|each|cost|amount)\b[\s:x×\d]*|\d{1,2}\s+(?:units?|items?|pcs?|pieces?)\b[\s/@x×]*)$/i;
 /** "Colour: Ecru  Size: M" — a detail of the thing above it, never its name. */
 const ATTRIBUTE = /^\s*(?:colou?r|size|style|variant|fit|length|width|model|sku|article|ref)\b\s*[:\-–]/i;
+/** Zara's "Black - M", Next's "Navy / 12": a colour and a size with no label on either. */
+const COLOUR_SIZE = /^[a-z][a-z ]{1,24}\s*[-–/|]\s*(?:x{0,3}s|m|x{0,4}l|\d{1,2}(?:\.5)?|one\s+size)$/i;
+/*
+ * One word under a full product title — "Le Creuset Cast Iron Casserole,
+ * 24cm", then "Volcanic" — is its colour. Only under a line that is plainly a
+ * title: three words or more with a size or a comma in it, and no heading,
+ * price, date or address. Otherwise the one word is the thing ("Toaster").
+ */
+const ADDRESS_WORD = /\b(?:street|st|road|rd|lane|avenue|ave|close|drive|way|court|flat|[a-z]{1,2}\d{1,2}[a-z]?\s*\d[a-z]{2})\b/i;
+function titleOver(line: string, above: string | undefined): boolean {
+  if (above === undefined || !/^[a-z-]+$/i.test(line)) return false;
+  return above.split(/\s+/).length >= 3 && /[\d,]/.test(above) && !above.includes('£') &&
+    ![HEADING_WORDS, A_DATE, ADDRESS_WORD, NOT_AN_ITEM, ORDER_REF].some((re) => re.test(above));
+}
 /** How far above a bare price line its name may sit, past detail lines. */
 const NAME_REACH = 3;
 
@@ -1286,7 +1339,9 @@ function nameAbove(segments: string[], i: number, storeWords: string[]): string 
     const line = segments[j].trim();
     if (!line) continue;
     seen++;
-    if (ATTRIBUTE.test(line)) continue;
+    // "Qty: 2" between the name and its price is a detail of it, like its colour.
+    if (ATTRIBUTE.test(line) || LABEL_ONLY.test(line) || COLOUR_SIZE.test(line)) continue;
+    if (titleOver(line, segments[j - 1]?.trim())) continue;
     if (/£\s?\d/.test(line) || NOT_AN_ITEM.test(line)) return null;
     const name = cleanItem(line, 'shorten');
     if (!name || LABEL_ONLY.test(name) || storeWords.includes(name.toLowerCase())) return null;
@@ -1335,6 +1390,12 @@ function pickOrderRef(text: string): string | null {
   return null;
 }
 
+/** Money off, never a thing: "Coupon: -£5.00". */
+const DEDUCTION = /(?:[-−]\s?£|£\s?[-−])\s?\d/;
+const ENDS_IN_PRICE = /£\s?[\d,]+\.\d{2}\s*$/;
+
+const UNDER_THE_NAME = /^\s*(?:return\s+(?:window\s+(?:closes|closed)|items?:?\s+eligible)|buy\s+it\s+again)\b/i;
+
 function pickItem(text: string, store: StorePolicy | null): string | null {
   // "Item: Wool coat", "Product - Kettle", "Description: …"
   const labelled = /(?:^|\n|·)\s*(?:item|product|description)(?:\s+name)?\s*[:\-–]\s*([^\n·]+)/i.exec(text);
@@ -1352,8 +1413,10 @@ function pickItem(text: string, store: StorePolicy | null): string | null {
   const storeWords = store ? [store.name, ...store.aliases].map((w) => w.toLowerCase()) : [];
   const segments = text.split(/\n|·/);
   for (const [i, segment] of segments.entries()) {
-    if (!/£\s?\d/.test(segment) || NOT_AN_ITEM.test(segment) || onlyQuotedPrices(segment)) continue;
-    const own = cleanItem(segment);
+    if (!/£\s?\d/.test(segment) || NOT_AN_ITEM.test(segment) || onlyQuotedPrices(segment) || DEDUCTION.test(segment)) continue;
+    // A long line that ENDS in its price is a marketplace's product title, not
+    // a banner: cut to a name rather than leaving the receipt without one.
+    const own = cleanItem(segment, ENDS_IN_PRICE.test(segment) ? 'shorten' : 'refuse');
     const s = onlyPrice(segment)
       ? nameAboveBarePrice(segments, i, storeWords)
       : (own && LABEL_ONLY.test(own)) || onlyPriceTalk(segment) ? nameAbove(segments, i, storeWords) : own;
@@ -1361,7 +1424,10 @@ function pickItem(text: string, store: StorePolicy | null): string | null {
     if (storeWords.includes(s.toLowerCase())) continue;
     return s;
   }
-  return null;
+  // Amazon's order page prints no price beside the thing: its name, then
+  // "Return window closes on 31 January", then "Buy it again".
+  const under = segments.findIndex((l) => UNDER_THE_NAME.test(l));
+  return under > 0 ? nameAboveBarePrice(segments, under, storeWords) : null;
 }
 
 /** A receipt with more lines than this is a statement, not a basket worth splitting. */
@@ -1391,7 +1457,7 @@ function pickLines(text: string, store: StorePolicy | null, total: Pence | null)
   const segments = text.split(/\n|·/);
   for (const [i, segment] of segments.entries()) {
     if (!/£\s?\d/.test(segment) || NOT_AN_ITEM.test(segment) || onlyQuotedPrices(segment)) continue;
-    if (/(?:-\s?£|£\s?-)\s?\d/.test(segment)) continue;
+    if (DEDUCTION.test(segment)) continue;
     const prices = amountsIn(segment);
     const pence = prices[prices.length - 1];
     if (!pence) continue;
@@ -1601,6 +1667,7 @@ export function parseReceiptText(raw: string, today: Date = new Date()): ParseOu
 
   const picked = pickDate(doc, today);
   const date = picked?.value ?? null;
+  const sent = date === null ? emailSent(doc, today) : null;
   const arrived = pickArrival(doc, today, date);
   const dispatched = pickDispatch(doc, today, date);
   return {
@@ -1609,8 +1676,9 @@ export function parseReceiptText(raw: string, today: Date = new Date()): ParseOu
       store: policy?.name ?? null,
       policy,
       amount,
-      purchasedOn: toISODate(date ?? startOfDay(today)),
+      purchasedOn: toISODate(date ?? sent ?? startOfDay(today)),
       dateFound: date !== null,
+      emailSentOn: sent ? toISODate(sent) : null,
       arrivedOn: arrived ? toISODate(arrived) : null,
       dispatchedOn: dispatched ? toISODate(dispatched) : null,
       windowDays: policy?.windowDays ?? UNKNOWN_STORE_WINDOW_DAYS,

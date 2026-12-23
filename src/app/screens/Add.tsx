@@ -236,7 +236,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
   const typeItIn = () => {
     focusFirstField.current = true;
     setParsed({
-      store: null, policy: null, amount: null, purchasedOn: toISODate(today), dateFound: false,
+      store: null, policy: null, amount: null, purchasedOn: toISODate(today), dateFound: false, emailSentOn: null,
       arrivedOn: null, dispatchedOn: null, windowDays: UNKNOWN_STORE_WINDOW_DAYS, item: null, orderRef: null, lines: [], refund: false, foreignTotal: false, notGoods: null,
       how: { amount: null, purchasedOn: null, store: null },
     });
@@ -912,7 +912,9 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
                 <div id="add-bought-note" style={{ fontSize: 12.5, color: color.muted, marginTop: 5 }}>
                   {typedIn || correcting
                     ? 'Every deadline counts from this day.'
-                    : 'Set to today as a guess. Every deadline counts from this day, so change it if you bought it earlier.'}
+                    : parsed.emailSentOn !== null
+                      ? 'Set to the day the email was sent. Every deadline counts from this day, so change it if you bought it earlier.'
+                      : 'Set to today as a guess. Every deadline counts from this day, so change it if you bought it earlier.'}
                 </div>
               )}
             </div>

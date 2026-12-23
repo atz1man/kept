@@ -906,6 +906,60 @@ describe('what was bought', () => {
     expect(parse('Next\nOrdered 1 December 2026\nScarf £18.00\nOrder total £18.00\nTotal to pay £21.99').amount).toBe(2199);
   });
 
+  it('names the thing, not what a till prints around it', () => {
+    // A stock code before the name; a model number inside it stays.
+    expect(parse('Currys\nOrder date 1 December 2026\n10245678 SONY WH-CH520 Headphones £39.00\nTotal £39.00').item).toBe('SONY WH-CH520 Headphones');
+    expect(parse('Currys\nOrder date 1 December 2026\n2000W kettle £25.00\nTotal £25.00').item).toBe('2000W kettle');
+    // A unit price and a count.
+    expect(parse('B&Q\n02/12/2026\nEmulsion paint 2.5L @ £18.00 each x2 £36.00\nTOTAL £36.00').item).toBe('Emulsion paint 2.5L');
+    // The quantity on its own line between the name and its price.
+    expect(parse('Next\nOrdered 1 December 2026\nSocks 3 pack\nQty: 2\n£16.00\nTotal £16.00').item).toBe('Socks 3 pack');
+    // A marketplace title that ends in its price is cut to a name; a long banner is still refused.
+    const title = 'Anker 735 Charger (Nano II 65W), PPS 3-Port Fast Compact Foldable Charger for MacBook Pro/Air, iPad Pro, Galaxy S23, Dell XPS 13 and More';
+    expect(parse(`Amazon.co.uk\nOrder placed 1 December 2026\n${title} £39.99\nOrder total £39.99`).item).toBe('Anker 735 Charger (Nano II 65W), PPS 3-Port Fast Compact');
+    expect(parse(`Amazon.co.uk\nOrder placed 1 December 2026\nSpend £40.00 or more on selected chargers this week and get a further ten per cent off at the checkout today\nOrder total £39.99`).item).toBeNull();
+  });
+
+  it('guesses the day the email was sent, not today, when no order date is given', () => {
+    const at = (text: string) => {
+      const out = parseReceiptText(text, new Date(2026, 11, 21, 12));
+      if (!out.ok) throw new Error(out.reason);
+      const { purchasedOn, dateFound, emailSentOn } = out.value;
+      return { purchasedOn, dateFound, emailSentOn };
+    };
+    const body = '\nThanks for your order\nKettle £25.00\nTotal £25.00';
+    const head = (when: string) => `From: Argos <e@argos.co.uk>\nDate: ${when}\nSubject: Your order\n${body}`;
+    // A guess still, so the card still asks: `dateFound` stays false.
+    expect(at(head('Sat, 12 Dec 2026 at 09:14'))).toEqual({ purchasedOn: '2026-12-12', dateFound: false, emailSentOn: '2026-12-12' });
+    // Forwarded: the day the shop wrote, not the day it was passed on.
+    expect(at(`From: Sam <s@x.com>\nDate: Sun, 20 Dec 2026 19:00\nSubject: Fwd\n\n${head('Wed, 9 Dec 2026 at 10:02')}`).purchasedOn).toBe('2026-12-09');
+    // An order date in the body is read, and the header says nothing.
+    expect(at(head('Sat, 12 Dec 2026') + '\nOrder date 7 December 2026')).toEqual({ purchasedOn: '2026-12-07', dateFound: true, emailSentOn: null });
+    // No header, or one dated tomorrow: today, as before.
+    expect(at(`Argos${body}`)).toEqual({ purchasedOn: '2026-12-21', dateFound: false, emailSentOn: null });
+    expect(at(head('Fri, 25 Dec 2026')).purchasedOn).toBe('2026-12-21');
+  });
+
+  it('finds the name past the size, the colour and the count under it', () => {
+    const item = (body: string) => parse(`Order date 1 August 2026\n${body}`).item;
+    expect(item('TEXTURED COAT\nBlack - M\n1 unit / £89.99\nTotal £89.99')).toBe('TEXTURED COAT');
+    expect(item('Tilden Cap leather shoes\nBlack - 9.5\nQty 1\n£60.00\nTotal £60.00')).toBe('Tilden Cap leather shoes');
+    expect(item('Le Creuset Cast Iron Casserole, 24cm\nVolcanic\nQuantity 1 £285.00\nTotal £285.00')).toBe('Le Creuset Cast Iron Casserole, 24cm');
+    // One word is the thing itself under anything that is not a title.
+    for (const above of ['Deliver to 12 High Street, Poole', 'Thanks for shopping, Sam', 'Order number: 1187 2236 4410']) {
+      expect(item(`${above}\nToaster\nQty: 1 £45.00\nTotal £45.00`), above).toBe('Toaster');
+    }
+    expect(item('2 piece bistro set\n£85.00\nTotal £85.00')).toBe('2 piece bistro set');
+    // Money off is not a thing.
+    expect(item('Coupon: -£5.00\nPoints -£1.00\nOrder Total: £27.47')).toBeNull();
+  });
+
+  it('names the thing on an Amazon order page, which prints no price beside it', () => {
+    const page = (name: string) => parse(`Amazon.co.uk\nOrder placed\n12 August 2026\nTotal\n£41.98\nDelivered 14 August\n${name}Return items: Eligible through 31 August 2026\nBuy it again`).item;
+    expect(page('Echo Dot (5th Gen)\n')).toBe('Echo Dot (5th Gen)');
+    expect(page('')).toBeNull();
+  });
+
   it('never offers gift wrap as something bought', () => {
     const ms = parse('M&S\nOrder date: 20/09/2026\nCashmere scarf £49.00\nLeather gloves £35.00\nGift wrap £4.00\nGift message £0.00\nTotal £88.00');
     expect(ms.lines.map((l) => l.item)).toEqual(['Cashmere scarf', 'Leather gloves']);
