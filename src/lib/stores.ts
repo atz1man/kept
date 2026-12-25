@@ -654,6 +654,56 @@ export const STORE_POLICIES: readonly StorePolicy[] = [
     policy: 'Thorntons · 14 days from delivery to cancel an order under £250 that is not personalised, then 14 more to send it back.',
     gotcha: 'The 14 days count from the day it arrives. Personalised gifts and orders of £250 or more are not covered. Put the arrival date on the receipt and Quids In counts from there; without it the date shown is the earliest it can be.',
   },
+  {
+    name: 'Very', commonWord: true, aliases: ['very'], windowDays: 28, clockStart: 'delivery', cat: 'other',
+    policy: 'Very · 28 days from delivery for most goods, complete, unused and in the original packaging.',
+    gotcha: 'Very counts the 28 days from the day it arrives. Some goods are excluded, and the product page says which. Put the arrival date on the receipt and Quids In counts from there; without it the date shown is the earliest it can be.',
+  },
+  {
+    name: 'JD Sports', aliases: ['jd sports'], windowDays: 28, clockStart: 'purchase', cat: 'clothing',
+    policy: 'JD Sports · 28 days, with your despatch note. Things bought in a shop go back to a shop.',
+    gotcha: 'JD does not say which day its 28 days start, so Quids In counts from the day you bought it, the earliest it can be. Underwear cannot be returned, and swimwear only with its seal intact.',
+  },
+  {
+    name: 'Halfords', aliases: ['halfords'], windowDays: 28, clockStart: 'purchase', cat: 'other',
+    policy: 'Halfords · 28 days from purchase, unused, in its original packaging, with proof of purchase (another of its pages says 30). 14 days for a bike.',
+    gotcha: 'A bike gets 14 days, not 28, and so does anything refurbished. Halfords says 28 days on one page and 30 on another: Quids In shows the shorter.',
+  },
+  {
+    name: 'Superdrug', aliases: ['superdrug'], windowDays: 28, clockStart: 'purchase', onlineClockStart: 'delivery', cat: 'beauty',
+    policy: 'Superdrug · 28 days, unused and resalable: from purchase in store, from delivery online. Marketplace items go back to the seller, not to Superdrug.',
+    gotcha: 'Medicines, and sealed health and beauty items once opened, cannot be returned. An online order counts the 28 days from the day it arrives. Put the arrival date on the receipt and Quids In counts from there; without it the date shown is the earliest it can be.',
+  },
+  {
+    name: 'The Range', commonWord: true, aliases: ['the range'], windowDays: 14, clockStart: 'purchase', onlineClockStart: 'delivery', cat: 'furniture',
+    policy: 'The Range · 14 days, unused: from purchase in store, from delivery online. A fee applies if you changed your mind.',
+    gotcha: 'Only 14 days, and The Range charges a fee for a change of mind. An online order counts from the day it arrives. Put the arrival date on the receipt and Quids In counts from there; without it the date shown is the earliest it can be.',
+  },
+  {
+    name: 'Mountain Warehouse', aliases: ['mountain warehouse'], windowDays: 60, clockStart: 'purchase', onlineClockStart: 'delivery', cat: 'clothing',
+    policy: 'Mountain Warehouse · 60 days: from purchase in store, from delivery online. Bought in store, it goes back to a store.',
+    gotcha: 'An online order counts the 60 days from the day it arrives. Put the arrival date on the receipt and Quids In counts from there; without it the date shown is the earliest it can be.',
+  },
+  {
+    name: 'Harrods', aliases: ['harrods'], windowDays: 14, clockStart: 'purchase', onlineClockStart: 'delivery', cat: 'clothing',
+    policy: 'Harrods · 14 days: from purchase in store, from delivery online.',
+    gotcha: 'A sale item bought in the shop is refunded to a gift card, not to your card. An online order counts the 14 days from the day it arrives. Put the arrival date on the receipt and Quids In counts from there; without it the date shown is the earliest it can be.',
+  },
+  {
+    name: 'Zalando', aliases: ['zalando'], windowDays: 30, clockStart: 'delivery', cat: 'clothing',
+    policy: 'Zalando · 30 days from delivery, unworn with the labels still attached.',
+    gotcha: 'Zalando counts the 30 days from the day it arrives. Put the arrival date on the receipt and Quids In counts from there; without it the date shown is the earliest it can be.',
+  },
+  {
+    name: 'Temu', aliases: ['temu'], windowDays: 90, clockStart: 'purchase', cat: 'other',
+    policy: 'Temu · 90 days from purchase for most things. Some electronics and large appliances get only 45 or 60.',
+    gotcha: 'Some electronics and large appliances get 45 or 60 days, not 90. The product’s own page says which, so check it before you rely on the date here.',
+  },
+  {
+    name: 'George at Asda', aliases: ['george at asda', 'george.com'], windowDays: 100, clockStart: 'delivery', cat: 'clothing',
+    policy: 'George at Asda · 100 days from delivery or collection for most items ordered on the George website.',
+    gotcha: 'This is for George orders made online. Asda groceries and other things follow different rules. Put the arrival date on the receipt and Quids In counts from there; without it the date shown is the earliest it can be.',
+  },
 ] as const;
 
 /** How many retailers the marketing copy may honestly claim. */
@@ -802,6 +852,16 @@ export const CHECKED_ON: Readonly<Record<string, string>> = {
   'Overclockers UK': '2026-11-02',
   'Dell': '2026-11-02',
   'Thorntons': '2026-11-02',
+  'Very': '2026-12-25',
+  'JD Sports': '2026-12-25',
+  'Halfords': '2026-12-25',
+  'Superdrug': '2026-12-25',
+  'The Range': '2026-12-25',
+  'Mountain Warehouse': '2026-12-25',
+  'Harrods': '2026-12-25',
+  'Zalando': '2026-12-25',
+  'Temu': '2026-12-25',
+  'George at Asda': '2026-10-03',
 };
 
 /**

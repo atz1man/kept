@@ -152,8 +152,8 @@ describe('naming a shop that is not there', () => {
     // Brands with their own row that other shops also sell: the window is
     // the seller's, so a JD order for Nike trainers is not a Nike order.
     ['a brand another shop sells', 'JD\nOrder confirmed\n24/09/2026\nNike Tech Fleece hoodie £100.00\nTotal £100.00'],
-    ['another brand another shop sells', 'Your Very order\n24 September 2026\nClarks Un Rio sandals £65.00\nTotal £65.00'],
-    ['a third brand another shop sells', 'Zalando\nOrder 24.09.2026\nAllSaints leather jacket £299.00\nTotal £299.00'],
+    ['another brand another shop sells', 'Your Shoe Corner order\n24 September 2026\nClarks Un Rio sandals £65.00\nTotal £65.00'],
+    ['a third brand another shop sells', 'Coat Corner\nOrder 24.09.2026\nAllSaints leather jacket £299.00\nTotal £299.00'],
     // Shops named with ordinary words: an item or an event, not the shop.
     ['a breakfast that is also a shop', 'Your Deliveroo order\n24 September 2026\nAvocado toast £8.50\nTotal £8.50'],
     ['a place that is also a shop', 'Your Airbnb order\n24 September 2026\nCoast walk tour £20.00\nTotal £20.00'],
@@ -162,7 +162,22 @@ describe('naming a shop that is not there', () => {
     expect(store(text)).toBeNull();
   });
 
+  // The words these shops are named with, in a sentence rather than as the shop.
   it.each([
+    ['very', 'Thanks for your very first order\n24 September 2026\nVery soft blanket £20.00\nTotal £20.00'],
+    ['the range', 'New to the range\n24 September 2026\nDesk lamp, part of the range £20.00\nTotal £20.00'],
+  ])('does not take "%s" in a sentence for the shop', (_word, text) => {
+    expect(store(text)).toBeNull();
+  });
+
+  it.each([
+    ['Very', 'Your Very order\n24 September 2026\nClarks Un Rio sandals £65.00\nTotal £65.00'],
+    ['Very', 'From: Very <noreply@very.co.uk>\nSubject: Thanks\n\nYour Apple Watch is on its way\nTotal £399.00'],
+    ['Zalando', 'Zalando\nOrder 24.09.2026\nAllSaints leather jacket £299.00\nTotal £299.00'],
+    ['JD Sports', 'Thanks for shopping with us\nwww.jdsports.co.uk\nNike hoodie £55.00\nTotal £55.00'],
+    ['The Range', 'The Range\n24 September 2026\nDesk lamp £20.00\nTotal £20.00'],
+    ['Mountain Warehouse', 'Your Mountain Warehouse order has shipped\nFleece £20.00\nTotal £20.00'],
+    ['George at Asda', 'George at Asda\n24 September 2026\nSchool shoes £14.00\nTotal £14.00'],
     ['Boots', 'Boots order · No7 set · £24.98 · 20 Aug 2026'],
     ['Next', 'Your Next order · £30.00 · 20 Aug 2026'],
     ['Apple', 'Your Apple order · AirPods · £129.00 · 20 Aug 2026'],

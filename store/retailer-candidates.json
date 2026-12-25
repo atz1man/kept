@@ -7,8 +7,7 @@
         "https://direct.asda.com/george/GRG_INFO_RETURNS,default,pg.html"
       ],
       "aliases": [
-        "asda",
-        "george at asda"
+        "asda"
       ],
       "cat": "other"
     },
@@ -32,16 +31,6 @@
         "waitrose"
       ],
       "cat": "kitchen"
-    },
-    "Harrods": {
-      "home": "https://www.harrods.com/en-gb/",
-      "returns": [
-        "https://www.harrods.com/en-gb/c/faqs/returns"
-      ],
-      "aliases": [
-        "harrods"
-      ],
-      "cat": "clothing"
     },
     "House of Fraser": {
       "home": "https://www.houseoffraser.co.uk/",
@@ -95,29 +84,6 @@
       ],
       "aliases": [
         "shein"
-      ],
-      "cat": "clothing"
-    },
-    "Very": {
-      "home": "https://www.very.co.uk/",
-      "returns": [
-        "https://www.very.co.uk/returns-help.page",
-        "https://www.very.co.uk/help/en/online-help-system/help_returns"
-      ],
-      "aliases": [
-        "very"
-      ],
-      "cat": "other",
-      "commonWord": true
-    },
-    "JD Sports": {
-      "home": "https://www.jdsports.co.uk/",
-      "returns": [
-        "https://www.jdsports.co.uk/pages/faqs/returns-and-refunds/what-is-your-returns-policy/"
-      ],
-      "aliases": [
-        "jd sports",
-        "jdsports"
       ],
       "cat": "clothing"
     },
@@ -257,19 +223,6 @@
       ],
       "cat": "kitchen"
     },
-    "The Range": {
-      "home": "https://www.therange.co.uk/",
-      "returns": [
-        "https://help.therange.co.uk/hc/en-gb/articles/360015308140-What-is-your-returns-policy",
-        "https://www.therange.co.uk/returnsandrefunds/"
-      ],
-      "aliases": [
-        "the range",
-        "therange"
-      ],
-      "cat": "furniture",
-      "commonWord": true
-    },
     "Homebase": {
       "home": "https://www.homebase.co.uk/",
       "returns": [
@@ -349,16 +302,6 @@
       ],
       "cat": "other"
     },
-    "Superdrug": {
-      "home": "https://www.superdrug.com/",
-      "returns": [
-        "https://www.superdrug.com/returnPolicy"
-      ],
-      "aliases": [
-        "superdrug"
-      ],
-      "cat": "beauty"
-    },
     "Lush": {
       "home": "https://www.lush.com/uk/en",
       "returns": [
@@ -409,25 +352,6 @@
       ],
       "aliases": [
         "ryman"
-      ],
-      "cat": "other"
-    },
-    "Mountain Warehouse": {
-      "home": "https://www.mountainwarehouse.com/",
-      "aliases": [
-        "mountain warehouse",
-        "mountainwarehouse"
-      ],
-      "cat": "clothing"
-    },
-    "Halfords": {
-      "home": "https://www.halfords.com/",
-      "returns": [
-        "https://www.halfords.com/help-and-advice/orders-and-bookings/returns-and-refunds/returns-information",
-        "https://www.halfords.com/help-and-advice/orders-and-bookings/returns-and-refunds/returns-faqs"
-      ],
-      "aliases": [
-        "halfords"
       ],
       "cat": "other"
     },

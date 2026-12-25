@@ -126,12 +126,12 @@ function christmasQuotes(name: string, on: string): { url: string; quote: string
   return out;
 }
 
-/** "31st January", "31 Jan", "Sunday 31 January": the day and its month, as shops write them. */
+/** "31st January", "31 Jan", "Sunday 31 January", "January 15th": the day and its month, as shops write them. */
 function namesDay(quote: string, iso: string): boolean {
   const d = fromISODate(iso);
   const month = MONTHS[d.getMonth()];
   return new RegExp(`\\b${d.getDate()}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${month.slice(0, 3)}`, 'i').test(quote)
-    || new RegExp(`\\b${month.slice(0, 3)}[a-z]*\\.?\\s+${d.getDate()}\\b`, 'i').test(quote);
+    || new RegExp(`\\b${month.slice(0, 3)}[a-z]*\\.?\\s+${d.getDate()}(?:st|nd|rd|th)?\\b`, 'i').test(quote);
 }
 
 function quoted(x: ChristmasExtension): boolean {
