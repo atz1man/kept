@@ -1,26 +1,31 @@
 import { category, color, font } from '../../tokens';
+import { shopTone } from '../../lib/shop-colours';
 import type { Category } from '../../lib/types';
 import { CatIcon } from './Icons';
 
 /**
- * The shop's initials, round, in its category's colour — with the kind of
+ * The shop's initials, round, in the shop's own colour where that is on record
+ * (`shop-colours.ts`) and its category's where it is not — with the kind of
  * thing as a small badge on the rim.
  *
  * A bank statement draws each payee as a round logo, and that is most of why
  * a statement scans: the eye finds the shop by shape before reading a word.
  * Kept cannot show shops' logos — it would be fetching them from somewhere,
  * which the privacy notice rules out, and they are not ours to use — so the
- * initials stand in, and the category tint does the work colour does in a
- * statement. Decorative throughout: the row's own text names the shop.
+ * initials stand in, on the colour the shop uses for itself. A shop's colour
+ * is the same by day and night, so a ring keeps a black one off a dark page
+ * and a yellow one off a light one. Decorative throughout: the row's own text names the shop.
  */
 export function Avatar({ store, cat, size = 44 }: { store: string; cat: Category; size?: number }) {
   const tone = category[cat];
+  const own = shopTone(store);
   const badge = Math.round(size * 0.42);
   return (
     <span aria-hidden="true" style={{ position: 'relative', width: size, height: size, flexShrink: 0, display: 'block' }}>
       <span
         style={{
-          width: size, height: size, borderRadius: '50%', background: tone.tint, color: tone.ink,
+          width: size, height: size, borderRadius: '50%', background: own?.ground ?? tone.tint, color: own?.ink ?? tone.ink,
+          boxShadow: own ? `inset 0 0 0 1px ${own.ring}` : undefined,
           display: 'grid', placeItems: 'center', fontFamily: font.display, fontWeight: 700,
           fontSize: Math.round(size * 0.36), letterSpacing: '-0.02em',
         }}
