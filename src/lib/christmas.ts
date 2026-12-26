@@ -108,6 +108,25 @@ export const CHRISTMAS: readonly ChristmasExtension[] = [
   { store: 'Mountain Warehouse', boughtFrom: '2026-10-22', returnBy: '2027-01-31', appliesTo: 'all', checkedOn: '2026-12-25' },
   // In the shop it is a gift card, not a refund: online only.
   { store: 'Harrods', boughtFrom: '2026-11-15', boughtTo: '2026-12-24', returnBy: '2027-01-16', appliesTo: 'online', condition: 'gifts', checkedOn: '2026-12-25' },
+  // Fifth pass, 26 December 2026 (store/retailer-check/2026-12-26-shops.md): shops added that day.
+  { store: 'Arket', boughtFrom: '2026-11-20', boughtTo: '2026-12-15', returnBy: '2027-01-15', appliesTo: 'online', checkedOn: '2026-12-26' },
+  { store: 'Cox & Cox', boughtFrom: '2026-11-01', boughtTo: '2026-12-24', returnBy: '2027-01-10', appliesTo: 'all', condition: 'gifts', checkedOn: '2026-12-26' },
+  { store: 'Craghoppers', boughtFrom: '2026-10-18', boughtTo: '2026-12-20', returnBy: '2027-01-30', appliesTo: 'all', condition: 'gifts', checkedOn: '2026-12-26' },
+  { store: 'Disney Store', boughtFrom: '2026-11-01', boughtTo: '2026-12-25', returnBy: '2027-01-25', appliesTo: 'all', checkedOn: '2026-12-26' },
+  { store: 'Dyson', boughtFrom: '2026-10-30', boughtTo: '2026-12-24', returnBy: '2027-01-31', appliesTo: 'all', condition: 'floorcare, hair care and lighting machines', checkedOn: '2026-12-26' },
+  { store: 'Emma Bridgewater', boughtFrom: '2026-11-01', boughtTo: '2026-12-31', returnBy: '2027-01-31', appliesTo: 'online', checkedOn: '2026-12-26' },
+  { store: 'Goldsmiths', boughtFrom: '2026-10-01', boughtTo: '2026-12-20', returnBy: '2027-01-03', appliesTo: 'all', checkedOn: '2026-12-26' },
+  { store: 'Hughes', boughtFrom: '2026-11-03', boughtTo: '2026-12-23', returnBy: '2027-01-22', appliesTo: 'all', checkedOn: '2026-12-26' },
+  { store: 'JoJo Maman Bébé', boughtFrom: '2026-09-20', boughtTo: '2026-12-24', returnBy: '2027-01-17', appliesTo: 'all', checkedOn: '2026-12-26' },
+  { store: 'Littlewoods', boughtFrom: '2026-10-01', boughtTo: '2026-12-10', returnBy: '2027-01-08', appliesTo: 'all', condition: 'unused gifts', checkedOn: '2026-12-26' },
+  { store: 'Moss', boughtFrom: '2026-10-20', boughtTo: '2026-12-17', returnBy: '2027-01-02', appliesTo: 'online', checkedOn: '2026-12-26' },
+  { store: 'Mulberry', boughtFrom: '2026-10-24', returnBy: '2027-01-10', appliesTo: 'online', checkedOn: '2026-12-26' },
+  { store: 'Phase Eight', boughtFrom: '2026-10-27', boughtTo: '2026-12-19', returnBy: '2027-01-16', appliesTo: 'all', checkedOn: '2026-12-26' },
+  { store: 'Pro:Direct', boughtFrom: '2026-11-09', boughtTo: '2026-12-05', returnBy: '2027-01-06', appliesTo: 'online', checkedOn: '2026-12-26' },
+  { store: 'Radley', boughtFrom: '2026-12-01', boughtTo: '2026-12-31', returnBy: '2027-01-31', appliesTo: 'online', checkedOn: '2026-12-26' },
+  { store: 'Sigma Sports', boughtFrom: '2026-11-15', boughtTo: '2026-12-15', returnBy: '2027-01-14', appliesTo: 'all', condition: 'gifts', checkedOn: '2026-12-26' },
+  { store: 'Ted Baker', boughtFrom: '2026-11-01', boughtTo: '2026-12-21', returnBy: '2027-01-31', appliesTo: 'online', checkedOn: '2026-12-26' },
+  { store: 'Tripp', boughtFrom: '2026-10-30', boughtTo: '2026-12-24', returnBy: '2027-01-31', appliesTo: 'all', checkedOn: '2026-12-26' },
 ];
 
 /** The extension that covers this purchase, conditional or not, or null. */
