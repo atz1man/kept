@@ -99,6 +99,21 @@ await page.evaluate(() => {
 await page.reload({ waitUntil: 'networkidle' });
 await settle(4500);
 
+/*
+ * A purchase a few days old, whenever this is run. The two receipts typed here
+ * once carried September dates, and by December the shots selling the reader
+ * said "has closed" in red under their own headline.
+ */
+const daysAgo = (n, options) => new Date(Date.now() - n * 86_400_000).toLocaleDateString('en-GB', { timeZone: 'Europe/London', ...options });
+const stillOpen = async (p, what) => {
+  const text = await p.evaluate(() => document.body.innerText);
+  if (!/has closed|has passed|window closed/i.test(text)) return;
+  console.error(`✗ the ${what} shows a deadline that has gone — not a picture that sells a deadline tracker`);
+  await browser.close();
+  stop();
+  process.exit(1);
+};
+
 const shots = [];
 const shoot = async (name) => {
   const path = `${OUT}/${String(shots.length + 1).padStart(2, '0')}-${name}.png`;
@@ -116,13 +131,14 @@ await settle();
 
 await page.getByRole('button', { name: 'Add a receipt' }).click();
 await settle();
-await page.fill('#paste', 'Your Argos order is confirmed\nOrder placed 22 Sep 2026\nTotal £59.99');
+await page.fill('#paste', `Your Argos order is confirmed\nOrder placed ${daysAgo(3, { day: 'numeric', month: 'long', year: 'numeric' })}\nTotal £59.99`);
 await page.getByRole('button', { name: 'Read it' }).click();
 await settle();
 // kept reads the shop, total and date; what the thing IS, the person types.
 // Shown filled in, because that is the moment before Save.
 await page.fill('#add-item', 'Kenwood hand mixer');
 await settle(300);
+await stillOpen(page, 'pasted email');
 await shoot('paste-an-order-email');
 
 /*
@@ -142,7 +158,7 @@ await shoot('paste-an-order-email');
       <div>KENWOOD MIXER&nbsp;&nbsp;&nbsp;199.99</div>
       <div>TOTAL&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;199.99</div>
       <div>VISA&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;199.99</div>
-      <div>26/09/2026 14:32</div>
+      <div>${daysAgo(4, { day: '2-digit', month: '2-digit', year: 'numeric' })} 14:32</div>
     </div></body>`);
   const photo = (await slip.locator('#r').screenshot({ type: 'png' })).toString('base64');
   await slip.close();
@@ -181,6 +197,7 @@ await shoot('paste-an-order-email');
     process.exit(1);
   }
   await sp.waitForTimeout(400);
+  await stillOpen(sp, 'scanned receipt');
   const path = `${OUT}/${String(shots.length + 1).padStart(2, '0')}-scan-a-till-receipt.png`;
   await sp.screenshot({ path });
   shots.push(path);
