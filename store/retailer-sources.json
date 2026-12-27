@@ -111,6 +111,16 @@
     "Laptops Direct": ["https://www.laptopsdirect.co.uk/content/cancellation-returns-process"],
     "Overclockers UK": ["https://www.overclockers.co.uk/returns"],
     "Dell": ["https://www.dell.com/en-gb/shop/lp/return-policy"],
-    "Thorntons": ["https://www.thorntons.com/uk/en/terms-and-conditions"]
+    "Thorntons": ["https://www.thorntons.com/uk/en/terms-and-conditions"],
+    "Very": ["https://www.very.co.uk/help/en/online-help-system.page"],
+    "JD Sports": ["https://www.jdsports.co.uk/pages/faqs/returns-and-refunds/what-is-your-returns-policy/"],
+    "Halfords": ["https://www.halfords.com/help-and-advice/orders-and-bookings/returns-and-refunds/returns-information", "https://www.halfords.com/help-and-advice/orders-and-bookings/returns-and-refunds/returns-faqs"],
+    "Superdrug": ["https://www.superdrug.com/returnPolicy"],
+    "The Range": ["https://help.therange.co.uk/hc/en-gb/articles/360015308140-What-is-your-returns-policy"],
+    "Mountain Warehouse": ["https://www.mountainwarehouse.com/help-centre/#/articles/how-do-i-return-an-item----736a2393-af46-4c00-b92d-beb9801dbc45"],
+    "Harrods": ["https://www.harrods.com/en-gb/c/faqs/returns"],
+    "Zalando": ["https://www.zalando.co.uk/faq/how-can-I-return-my-order.html"],
+    "Temu": ["https://www.temu.com/uk/return-and-refund-policy.html"],
+    "George at Asda": ["https://direct.asda.com/george/GRG_INFO_RETURNS,default,pg.html"]
   }
 }

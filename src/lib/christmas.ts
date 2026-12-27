@@ -103,6 +103,11 @@ export const CHRISTMAS: readonly ChristmasExtension[] = [
   // In its shops a sale item gets an exchange or a gift card, not a refund: online only.
   { store: 'Office', boughtFrom: '2026-11-09', boughtTo: '2026-12-07', returnBy: '2027-01-05', appliesTo: 'online', checkedOn: '2026-12-01' },
   { store: 'Samsung', boughtFrom: '2026-11-04', boughtTo: '2026-12-23', returnBy: '2027-01-14', appliesTo: 'online', checkedOn: '2026-12-01' },
+  // Fourth pass, 25 December 2026 (store/retailer-check/2026-12-25-shops.md): shops added that day.
+  { store: 'Superdrug', boughtFrom: '2026-11-01', boughtTo: '2026-12-31', returnBy: '2027-01-15', appliesTo: 'all', condition: 'gifts', checkedOn: '2026-12-25' },
+  { store: 'Mountain Warehouse', boughtFrom: '2026-10-22', returnBy: '2027-01-31', appliesTo: 'all', checkedOn: '2026-12-25' },
+  // In the shop it is a gift card, not a refund: online only.
+  { store: 'Harrods', boughtFrom: '2026-11-15', boughtTo: '2026-12-24', returnBy: '2027-01-16', appliesTo: 'online', condition: 'gifts', checkedOn: '2026-12-25' },
 ];
 
 /** The extension that covers this purchase, conditional or not, or null. */
