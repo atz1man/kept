@@ -6,7 +6,7 @@ import { money } from '../../lib/money';
 import { asksForGuarantee, awaitingArrival, derive, floorClock, floorWords, refundOf } from '../../lib/receipts';
 import type { Receipt } from '../../lib/types';
 import { clockFor, findStore, shopCheckedOn, windowChecked } from '../../lib/stores';
-import { returnsPageFor } from '../../lib/returns-pages';
+import { useReturnsPage } from '../use-returns-page';
 import { urgency, windowRemaining } from '../../lib/urgency';
 import { ChevronLeft, ReceiptGlyph, Tick, Warning } from '../components/Icons';
 import { Avatar } from '../components/Avatar';
@@ -153,7 +153,8 @@ export function Detail({ receipt, today, urgentDays, onBack, onEdit, onSetWarran
    * shop's window a returns page invites a change-of-mind return the shop will
    * refuse, and the rights that outlast it (faulty goods) are set out below.
    */
-  const returnsPage = receipt.status === 'active' && (!d.expired || unsure) ? returnsPageFor(receipt.store) : null;
+  const shopsPage = useReturnsPage(receipt.store);
+  const returnsPage = receipt.status === 'active' && (!d.expired || unsure) ? shopsPage : null;
 
   // Rendered as a pair: a year on the deadline and none on the purchase is
   // what let "RETURN BY 15 Feb 2027" sit above "bought 15 Feb". See

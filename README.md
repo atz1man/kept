@@ -393,6 +393,7 @@ src/lib/          the decision logic — pure, tested, no React
   widget-snapshot.ts the next deadlines the iPhone's Home Screen widget shows, handed to it as dates
   share-inbox.ts  what the iPhone's share extension hands over — text to the paste box, a PDF or picture to the file reader
   text-size.ts    how much larger to set the text, from the size chosen in iOS Settings, capped at twice the default
+  legal-terms.ts  the statute's numbers and the sentences that state them, needing no receipt or shop
   returns-pages.ts each shop's own returns page, read from store/retailer-sources.json
   urgency.ts      the red / yellow / neutral ladder
   alerts.ts       which deadlines are worth interrupting someone about

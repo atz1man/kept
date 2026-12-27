@@ -33,6 +33,7 @@ import { useAppStore } from './purchases';
 import type { PlanId } from '../lib/app-store';
 import { backTarget, screenDepth } from './back';
 import { LetterNameContext, type LetterName } from './letter-name';
+import { loadReturnsPages } from './use-returns-page';
 
 export function App() {
   const { state, dispatch, today, saveFailed } = useApp();
@@ -57,6 +58,9 @@ export function App() {
   const ownPops = useRef(0);
   const screenNow = useRef(state.screen);
   screenNow.current = state.screen;
+  // After the first paint, so the link is ready before a receipt is opened.
+  useEffect(() => { void loadReturnsPages(); }, []);
+
   useEffect(() => {
     if (state.embedded) return;
     const onPop = (e: PopStateEvent) => {

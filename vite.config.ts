@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { policyFor, withPolicy } from './src/lib/csp';
 import { APP_STORE } from './src/landing/app-store-listing';
 import { shopFiles } from './src/landing/shop-pages';
+import { STORE_COUNT } from './src/lib/stores';
 
 /** Where sw.js keeps the list this plugin writes — an empty array until stamped. */
 const BUILD_FILES = '[/* __BUILD_FILES__ */]';
@@ -229,7 +230,9 @@ const IOS_MODE = 'ios';
 export default defineConfig(({ mode }) => {
   const policy = policyFor(loadEnv(mode, __dirname, 'VITE_').VITE_FEED_ORIGIN);
   return {
-  define: { __KEPT_VERSION__: JSON.stringify(VERSION) },
+  // The count, not the table: /rights/ names how many shops there are and
+  // downloaded every one of them to do it.
+  define: { __KEPT_VERSION__: JSON.stringify(VERSION), __SHOP_COUNT__: JSON.stringify(STORE_COUNT) },
   plugins: [
     react(),
     /*

@@ -7,8 +7,7 @@ import {
   REJECT_DAYS,
   RETURN_AFTER_CANCEL_DAYS,
   UNTOLD_EXTENSION,
-} from '../lib/legal';
-import { STORE_COUNT } from '../lib/stores';
+} from '../lib/legal-terms';
 import { Fine, ProsePage, Section } from '../pages/Prose';
 
 /**
@@ -68,7 +67,7 @@ export function Rights() {
         The law gives no right to return something bought in person just because you have changed your mind. That
         return is the shop’s own promise, with its own window and its own idea of when the clock starts — the day you
         paid, the day it was dispatched, or the day it arrived. That is the part Quids In has built in for{' '}
-        {STORE_COUNT} UK retailers, beside the legal clocks above.
+        {__SHOP_COUNT__} UK retailers, beside the legal clocks above.
       </Section>
 
       <Section title="Every clock, on one screen">

@@ -22,16 +22,6 @@
       ],
       "cat": "other"
     },
-    "Waitrose": {
-      "home": "https://www.waitrose.com/",
-      "returns": [
-        "https://www.waitrose.com/ecom/help-information/customer-service/shoppingonline/refunds---returns"
-      ],
-      "aliases": [
-        "waitrose"
-      ],
-      "cat": "kitchen"
-    },
     "House of Fraser": {
       "home": "https://www.houseoffraser.co.uk/",
       "returns": [
@@ -118,28 +108,6 @@
       ],
       "cat": "clothing"
     },
-    "Reiss": {
-      "home": "https://www.reiss.com/",
-      "returns": [
-        "https://help.reiss.com/hc/en-gb/articles/4411046702609-Our-Returns-Policy",
-        "https://help.reiss.com/hc/en-gb/articles/4429050436881-Returning-Store-Purchases"
-      ],
-      "aliases": [
-        "reiss"
-      ],
-      "cat": "clothing"
-    },
-    "Footasylum": {
-      "home": "https://www.footasylum.com/",
-      "returns": [
-        "https://support.footasylum.com/hc/en-us/articles/201616331-How-do-I-return-my-order-for-an-exchange-or-a-refund-",
-        "https://support.footasylum.com/hc/en-us/articles/201616431-What-is-your-Store-Returns-Policy-"
-      ],
-      "aliases": [
-        "footasylum"
-      ],
-      "cat": "clothing"
-    },
     "Adidas": {
       "home": "https://www.adidas.co.uk/",
       "returns": [
@@ -170,17 +138,6 @@
         "appliances online"
       ],
       "cat": "kitchen"
-    },
-    "CeX": {
-      "home": "https://uk.webuy.com/",
-      "returns": [
-        "https://uk.support.webuy.com/support/solutions/articles/80001011699-returning-an-unwanted-online-order"
-      ],
-      "aliases": [
-        "cex",
-        "webuy"
-      ],
-      "cat": "audio"
     },
     "Smyths": {
       "home": "https://www.smythstoys.com/uk/en-gb",
@@ -215,13 +172,6 @@
         "hamleys"
       ],
       "cat": "other"
-    },
-    "Dyson": {
-      "home": "https://www.dyson.co.uk/",
-      "aliases": [
-        "dyson"
-      ],
-      "cat": "kitchen"
     },
     "Homebase": {
       "home": "https://www.homebase.co.uk/",
@@ -355,15 +305,6 @@
       ],
       "cat": "other"
     },
-    "JoJo Maman Bébé": {
-      "home": "https://www.jojomamanbebe.co.uk/",
-      "aliases": [
-        "jojo maman bebe",
-        "jojo maman bébé",
-        "jojomamanbebe"
-      ],
-      "cat": "clothing"
-    },
     "Hotter": {
       "home": "https://www.hotter.com/gb/en/",
       "returns": [
@@ -372,31 +313,6 @@
       "aliases": [
         "hotter shoes",
         "hotter.com"
-      ],
-      "cat": "clothing",
-      "commonWord": true
-    },
-    "Phase Eight": {
-      "home": "https://www.phase-eight.com/",
-      "returns": [
-        "https://www.phase-eight.com/returns/",
-        "https://www.phase-eight.com/faqs/"
-      ],
-      "aliases": [
-        "phase eight",
-        "phase-eight"
-      ],
-      "cat": "clothing"
-    },
-    "Ted Baker": {
-      "home": "https://www.tedbaker.com/",
-      "returns": [
-        "https://www.tedbaker.com/pages/shipping-returns",
-        "https://www.tedbaker.com/en-gb/pages/shipping-returns"
-      ],
-      "aliases": [
-        "ted baker",
-        "tedbaker"
       ],
       "cat": "clothing",
       "commonWord": true
@@ -412,18 +328,6 @@
         "sweatybetty"
       ],
       "cat": "clothing"
-    },
-    "Moss": {
-      "home": "https://www.moss.co.uk/",
-      "returns": [
-        "https://www.moss.co.uk/returns-policy"
-      ],
-      "aliases": [
-        "moss bros",
-        "moss"
-      ],
-      "cat": "clothing",
-      "commonWord": true
     },
     "Charles Tyrwhitt": {
       "home": "https://www.charlestyrwhitt.com/uk/",
@@ -481,17 +385,6 @@
       "cat": "other",
       "commonWord": true
     },
-    "Goldsmiths": {
-      "home": "https://www.goldsmiths.co.uk/",
-      "returns": [
-        "https://www.goldsmiths.co.uk/i/returns-policy"
-      ],
-      "aliases": [
-        "goldsmiths"
-      ],
-      "cat": "other",
-      "commonWord": true
-    },
     "Hotel Chocolat": {
       "home": "https://www.hotelchocolat.com/uk",
       "returns": [
@@ -503,18 +396,6 @@
         "hotelchocolat"
       ],
       "cat": "kitchen"
-    },
-    "Disney Store": {
-      "home": "https://www.disneystore.co.uk/",
-      "returns": [
-        "https://support.disneystore.co.uk/hc/en-gb/articles/20170021665171-General-Returns-Policy",
-        "https://support.disneystore.co.uk/hc/en-gb/articles/5655881774355-How-long-do-I-have-to-return-an-order-and-how-quickly-will-I-be-refunded"
-      ],
-      "aliases": [
-        "disney store",
-        "disneystore"
-      ],
-      "cat": "other"
     },
     "Build-A-Bear": {
       "home": "https://www.buildabear.co.uk/",
@@ -538,29 +419,6 @@
       ],
       "cat": "other"
     },
-    "Flying Tiger": {
-      "home": "https://flyingtiger.com/en-gb",
-      "returns": [
-        "https://flyingtiger.com/en-gb/pages/terms-conditions",
-        "https://flyingtiger.com/en-gb/pages/faq"
-      ],
-      "aliases": [
-        "flying tiger",
-        "flyingtiger"
-      ],
-      "cat": "other"
-    },
-    "Rohan": {
-      "home": "https://www.rohan.co.uk/",
-      "returns": [
-        "https://www.rohan.co.uk/help/exchange-refunds-cancellations/"
-      ],
-      "aliases": [
-        "rohan"
-      ],
-      "cat": "clothing",
-      "commonWord": true
-    },
     "Evans Cycles": {
       "home": "https://www.evanscycles.com/",
       "returns": [
@@ -581,31 +439,6 @@
         "jollyes"
       ],
       "cat": "other"
-    },
-    "Bensons for Beds": {
-      "home": "https://www.bensonsforbeds.co.uk/",
-      "returns": [
-        "https://help.bensonsforbeds.co.uk/support/solutions/articles/80000856319-can-i-exchange-my-goods-after-they-have-been-delivered-",
-        "https://www.bensonsforbeds.co.uk/terms-and-conditions/"
-      ],
-      "aliases": [
-        "bensons for beds",
-        "bensonsforbeds",
-        "bensons"
-      ],
-      "cat": "furniture"
-    },
-    "Dreams": {
-      "home": "https://www.dreams.co.uk/",
-      "returns": [
-        "https://www.dreams.co.uk/help/returns-and-refunds-services",
-        "https://www.dreams.co.uk/help/returns-and-refunds"
-      ],
-      "aliases": [
-        "dreams"
-      ],
-      "cat": "furniture",
-      "commonWord": true
     },
     "Loaf": {
       "home": "https://loaf.com/",
@@ -642,53 +475,6 @@
       "cat": "furniture",
       "commonWord": true
     },
-    "Barker and Stonehouse": {
-      "home": "https://www.barkerandstonehouse.co.uk/",
-      "returns": [
-        "https://www.barkerandstonehouse.co.uk/returns"
-      ],
-      "aliases": [
-        "barker and stonehouse",
-        "barker & stonehouse",
-        "barkerandstonehouse"
-      ],
-      "cat": "furniture"
-    },
-    "Littlewoods": {
-      "home": "https://www.littlewoods.com/",
-      "returns": [
-        "https://www.littlewoods.com/delivery-options.page"
-      ],
-      "aliases": [
-        "littlewoods"
-      ],
-      "cat": "other"
-    },
-    "Simply Be": {
-      "home": "https://www.simplybe.co.uk/",
-      "returns": [
-        "https://support.simplybe.co.uk/hc/en-gb/articles/360011852400-What-is-your-return-policy",
-        "https://support.simplybe.co.uk/hc/en-gb/articles/360002530644-How-long-do-I-have-to-return-my-order"
-      ],
-      "aliases": [
-        "simply be",
-        "simplybe"
-      ],
-      "cat": "clothing",
-      "commonWord": true
-    },
-    "Freemans": {
-      "home": "https://www.freemans.com/",
-      "returns": [
-        "https://www.freemans.com/web/main/help.asp?cid=71",
-        "https://www.freemans.com/web/main/help.asp?qid=2955"
-      ],
-      "aliases": [
-        "freemans"
-      ],
-      "cat": "clothing",
-      "commonWord": true
-    },
     "QVC": {
       "home": "https://www.qvcuk.com/",
       "returns": [
@@ -699,17 +485,6 @@
         "qvc"
       ],
       "cat": "other"
-    },
-    "The Perfume Shop": {
-      "home": "https://www.theperfumeshop.com/",
-      "returns": [
-        "https://www.theperfumeshop.com/returns-and-refunds"
-      ],
-      "aliases": [
-        "the perfume shop",
-        "theperfumeshop"
-      ],
-      "cat": "beauty"
     },
     "Hollister": {
       "home": "https://www.hollisterco.com/shop/uk",
@@ -781,28 +556,6 @@
       "cat": "clothing",
       "commonWord": true
     },
-    "& Other Stories": {
-      "home": "https://www.stories.com/en-gb",
-      "returns": [
-        "https://www.stories.com/en-gb/customer-service/return-refund/"
-      ],
-      "aliases": [
-        "& other stories",
-        "and other stories",
-        "stories.com"
-      ],
-      "cat": "clothing"
-    },
-    "Arket": {
-      "home": "https://www.arket.com/en-gb",
-      "returns": [
-        "https://www.arket.com/en-gb/customer-service/returns/"
-      ],
-      "aliases": [
-        "arket"
-      ],
-      "cat": "clothing"
-    },
     "Moonpig": {
       "home": "https://www.moonpig.com/uk/",
       "returns": [
@@ -812,29 +565,6 @@
         "moonpig"
       ],
       "cat": "other"
-    },
-    "Funky Pigeon": {
-      "home": "https://www.funkypigeon.com/",
-      "returns": [
-        "https://help.funkypigeon.com/hc/en-gb/articles/32645473532701-Can-I-return-my-non-personalised-gift",
-        "https://www.funkypigeon.com/terms-and-conditions"
-      ],
-      "aliases": [
-        "funky pigeon",
-        "funkypigeon"
-      ],
-      "cat": "other"
-    },
-    "Lenovo": {
-      "home": "https://www.lenovo.com/gb/en/",
-      "returns": [
-        "https://www.lenovo.com/gb/en/shopping-faq/"
-      ],
-      "aliases": [
-        "lenovo"
-      ],
-      "cat": "other",
-      "commonWord": true
     },
     "HP Store": {
       "home": "https://www.hp.com/gb-en/shop/",
@@ -857,17 +587,6 @@
         "scan.co.uk"
       ],
       "cat": "other"
-    },
-    "Hughes": {
-      "home": "https://www.hughes.co.uk/",
-      "returns": [
-        "https://www.hughes.co.uk/returns"
-      ],
-      "aliases": [
-        "hughes"
-      ],
-      "cat": "kitchen",
-      "commonWord": true
     },
     "Euronics": {
       "home": "https://www.euronics.co.uk/",
@@ -978,16 +697,6 @@
       "aliases": [
         "roman originals",
         "roman.co.uk"
-      ],
-      "cat": "clothing"
-    },
-    "Damart": {
-      "home": "https://www.damart.co.uk/",
-      "returns": [
-        "https://www.damart.co.uk/delivery-and-returns"
-      ],
-      "aliases": [
-        "damart"
       ],
       "cat": "clothing"
     },
