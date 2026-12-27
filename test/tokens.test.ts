@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { categoryPalette, color, font, palette } from '../src/tokens';
 import { AA_LARGE, AA_TEXT, contrast } from '../src/lib/contrast';
+import { SHOP_COLOURS } from '../src/lib/shop-colours';
 
 /**
  * One place decides what the app is set in.
@@ -115,6 +116,7 @@ describe('colour is set from the tokens', () => {
     ...Object.values(categoryPalette.light).flatMap((c) => [c.tint, c.ink]),
     ...Object.values(categoryPalette.dark).flatMap((c) => [c.tint, c.ink]),
   ];
+  const SHOPS_OWN = new Set([...Object.values(SHOP_COLOURS), '#000000'].map((c) => rgbOf(c)!));
   const PALETTE = new Set(RAW.map(rgbOf).filter(Boolean) as string[]);
 
   it('is not reading the custom properties as if they were colours', () => {
@@ -157,6 +159,13 @@ describe('colour is set from the tokens', () => {
         coloursIn(readFileSync(f, 'utf8')).map((c) => ({ where: f.slice(SRC.length + 1), c, rgb: rgbOf(c) })),
       )
       .filter((x) => !x.rgb || !PALETTE.has(x.rgb))
+      /*
+       * The shops' colours are not ours to choose, so they cannot be tokens.
+       * Allowed only in the one file that lists them, and only the listed
+       * values and the black their initials are set in: each value is held to
+       * the record it was measured in by test/shop-colours.test.ts.
+       */
+      .filter((x) => !(x.where === 'lib/shop-colours.ts' && SHOPS_OWN.has(x.rgb!)))
       .map((x) => `${x.where} ${x.c}`);
     expect([...new Set(strays)]).toEqual([]);
   });
