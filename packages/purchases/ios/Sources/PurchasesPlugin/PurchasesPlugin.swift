@@ -12,7 +12,7 @@ import UIKit
 /// anything, so there is no server to run and nothing a person types, or a
 /// proxy rewrites, can unlock the app.
 ///
-/// StoreKit 2 needs iOS 15 and the app runs from 13. On 13 and 14 every call
+/// StoreKit 2 needs iOS 15, which is where the app starts too. Below it every call
 /// answers `UNAVAILABLE`, and the JavaScript treats the unlock as not for sale
 /// there. That also lifts the free tier's cap: a limit with no way past it is
 /// a wall, not a tier (`lib/pricing.ts`).
