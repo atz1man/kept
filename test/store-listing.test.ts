@@ -89,7 +89,7 @@ describe('what the listing claims', () => {
     // The Settings screen was cured of "20 verified today" for the same reason.
     if (TABLE_CHECKED_ON === null) {
       for (const text of [listing.name, listing.subtitle, listing.promotionalText, listing.description]) {
-        expect(text).not.toMatch(/verif|accurate|up.to.date|always right/i);
+        expect(text).not.toMatch(/verif|accurate|up.to.date|always right|real (return )?window/i);
       }
     }
   });
