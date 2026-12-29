@@ -9,10 +9,10 @@
  * Both directories are gitignored: they are made from the app, not kept.
  *
  * The captions are claims in a shop window, so each is held to the code it
- * describes by test/store-frames.test.ts — the retailer count to the table,
- * the two periods to the law's constants, the privacy words to the pages
- * that make the same promise. Change one here and that test says whether it
- * is still true.
+ * describes by test/store-frames.test.ts — the retailer count to
+ * the shops whose window has been checked, the two periods to the law's
+ * constants, the privacy words to the pages that make the same promise.
+ * Change one here and that test says whether it is still true.
  *
  * Two failures this refuses rather than writes, because both have happened
  * once and both produce a confident-looking PNG: a frame in the fallback
@@ -37,7 +37,7 @@ import { reportOnCrash, sayCrash } from './crash-report.mjs';
 
 /** The raw shot, then the headline's two lines (the second in gold), then the subline (\n breaks it where a sentence ends). */
 export const CAPTIONS = [
-  ['01-deadlines', 'Every return deadline,', 'in one place.', 'Return windows for 177 UK retailers,\ncounted for you.'],
+  ['01-deadlines', 'Every return deadline,', 'in one place.', 'Return windows for 174 UK retailers,\ncounted for you.'],
   ['02-shop-clock-and-your-rights', 'Your legal rights,', 'counted too.', '30 days to reject a fault. 14 days to cancel online.\nIt shows which closes first.'],
   ['03-paste-an-order-email', 'Paste the order email.', 'It reads the rest.', 'Shop, total and date —\nand it asks when it isn’t sure.'],
   ['04-scan-a-till-receipt', 'Snap the till receipt.', 'Never uploaded.', 'Read on your phone. No account, nothing leaves it.'],
