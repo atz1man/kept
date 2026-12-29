@@ -53,7 +53,7 @@ describe('the devices this app claims', () => {
  * template also filled in for us.
  *
  * `armv7` names a 32-bit architecture this binary is not built for — the
- * deployment target is iOS 13 and every iPhone that runs it is arm64. And the
+ * deployment target is iOS 15 and every iPhone that runs it is arm64. And the
  * template allowed both landscape orientations on an iPhone, where every
  * screen is laid out for a phone held upright and swept only at phone widths.
  * The `~ipad` list goes with the iPad: the app is iPhone only (above), so an
