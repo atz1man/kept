@@ -85,7 +85,7 @@ describe('the actions are in the app', () => {
     expect(pbx).toContain('QuidsInIntents.swift in Sources');
   });
 
-  it('only from iOS 16, with AppIntents weakly linked so the app still opens on 13', () => {
+  it('only from iOS 16, with AppIntents weakly linked so the app still opens on 15', () => {
     for (const decl of intents.matchAll(/\nstruct (\w+): (AppIntent|AppShortcutsProvider)/g)) {
       const before = intents.slice(0, decl.index);
       expect(before.trimEnd().endsWith('@available(iOS 16.0, *)'), decl[1]).toBe(true);

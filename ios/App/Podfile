@@ -1,6 +1,7 @@
 require_relative '../../node_modules/@capacitor/ios/scripts/pods_helpers'
 
-platform :ios, '13.0'
+# The oldest iOS Xcode 27 still builds for. The app target says the same.
+platform :ios, '15.0'
 use_frameworks!
 
 # workaround to avoid Xcode caching of Pods that requires
@@ -28,4 +29,14 @@ end
 
 post_install do |installer|
   assertDeploymentTarget(installer)
+  # Capacitor's helper stops at 13.0, and every pod's own podspec asks for 13.0,
+  # so `platform` above does not move them. Raised here rather than in Xcode,
+  # where the next `pod install` would put 13.0 back.
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      wanted = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+      next if wanted.nil? || Gem::Version.new(wanted) >= Gem::Version.new('15.0')
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+    end
+  end
 end
