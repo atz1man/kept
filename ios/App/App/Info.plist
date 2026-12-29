@@ -67,11 +67,33 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<!-- One window, made from Main.storyboard and owned by SceneDelegate.swift.
+	     An app built with the iOS 27 SDK does not launch without this:
+	     "UIScene life cycle is required for apps built with this SDK". -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
-	<!-- arm64, not the template's armv7: the deployment target is iOS 13
+	<!-- arm64, not the template's armv7: the deployment target is iOS 15
 	     (project.pbxproj), every iPhone that runs it is 64-bit, and armv7
 	     names an architecture this binary is not built for. -->
 	<key>UIRequiredDeviceCapabilities</key>
