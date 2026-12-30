@@ -391,7 +391,7 @@ src/lib/          the decision logic — pure, tested, no React
   receipts.ts     days left, deadlines, bucketing, the 30-day timeline
   christmas.ts    each shop's Christmas returns date, quoted from its own page, and which purchases it covers
   widget-snapshot.ts the next deadlines the iPhone's Home Screen widget shows, handed to it as dates
-  share-inbox.ts  what the iPhone's share extension hands over — text to the paste box, a PDF or picture to the file reader
+  share-inbox.ts  the orders waiting on an iPhone, shared or passed on by a Shortcuts automation — which look new, which are set aside and why, and which opens at once
   text-size.ts    how much larger to set the text, from the size chosen in iOS Settings, capped at twice the default
   legal-terms.ts  the statute's numbers and the sentences that state them, needing no receipt or shop
   shop-colours.ts the main colour of each shop's own website icon, for its badge; the evidence is in store/brand-check/

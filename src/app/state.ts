@@ -6,7 +6,8 @@ import { isNative } from '../lib/mirror';
 import { cleanupPhotos } from '../lib/photos';
 import { onNotificationTap, syncScheduled } from './schedule-native';
 import { writeWidget } from './widget-native';
-import { takeShared } from './share-inbox-native';
+import { listInbox, readAllWaiting, readInbox, removeWaiting, type InboxEntry } from './share-inbox-native';
+import { openAtOnce, type WaitingOrder } from '../lib/share-inbox';
 import { widgetSnapshot } from '../lib/widget-snapshot';
 import { askForReview } from './purchases';
 import { celebrationLeft, shouldAskForReview, type ReviewAsked } from '../lib/review-prompt';
@@ -35,6 +36,12 @@ export interface AppState extends KeptState {
   sharedFile?: File | null;
   /** Counts shares that arrived while the app was open, so Add starts afresh for each. */
   shareId?: number;
+  /** Orders waiting on this iPhone to be checked and saved (lib/share-inbox.ts). */
+  waiting?: WaitingOrder[];
+  /** The waiting order Add was opened with. */
+  openWaiting?: string | null;
+  /** Waiting orders saved or removed: off the list at once, off the phone when the library is written. */
+  spentWaiting?: string[];
   /** How a Siri or Shortcuts action asked Add to start — the paste box or the camera — until Add has. */
   intentStart?: 'paste' | 'scan';
   /** True in the landing page's demo, framed or not (see embed.ts): nothing is read or written to disk. */
@@ -146,7 +153,10 @@ export interface AppState extends KeptState {
 
 export type Action =
   | { type: 'go'; screen: Screen }
-  | { type: 'incoming'; text?: string; file?: File; start?: 'paste' | 'scan' }
+  | { type: 'incoming'; text?: string; file?: File; start?: 'paste' | 'scan'; waitingId?: string }
+  | { type: 'waiting'; orders: WaitingOrder[] }
+  | { type: 'waiting-unreadable'; id: string }
+  | { type: 'remove-waiting'; ids: string[] }
   | { type: 'intent-started' }
   | { type: 'open'; id: string }
   | { type: 'ob-next' }
@@ -163,7 +173,8 @@ export type Action =
   | { type: 'wipe' }
   | { type: 'clear-samples' }
   | { type: 'sync'; state: KeptState }
-  | { type: 'add'; receipt: Receipt }
+  /** `fromWaiting`: made from the waiting order Add was opened with, which is then done with. */
+  | { type: 'add'; receipt: Receipt; fromWaiting?: boolean }
   | { type: 'update'; receipt: Receipt }
   /** The file as read: merged by the reducer against the receipts it lands on. */
   | { type: 'restore'; backup: ImportSummary }
@@ -229,19 +240,43 @@ export function openingScreen(
   return onboardingSeen || embedded ? 'home' : 'onboard';
 }
 
+function withoutWaiting(state: AppState, ids: readonly string[]): Pick<AppState, 'waiting' | 'spentWaiting'> {
+  return {
+    waiting: state.waiting?.filter((w) => !ids.includes(w.id)),
+    spentWaiting: [...(state.spentWaiting ?? []), ...ids],
+  };
+}
+
+/** Open a waiting order on the Add screen. It stays waiting until it is saved. */
+export async function openWaitingOrder(entry: InboxEntry, dispatch: (a: Action) => void): Promise<void> {
+  const incoming = await readInbox(entry);
+  dispatch(incoming ? { type: 'incoming', ...incoming, waitingId: entry.id } : { type: 'waiting-unreadable', id: entry.id });
+}
+
 export function reducer(state: AppState, action: Action, today: Date): AppState {
   switch (action.type) {
     case 'incoming':
       // Shared in from another app while Quids In was closed or behind it:
       // straight to Add, as a share at launch does (`openingScreen`).
       return {
-        ...state,
-        screen: 'add',
+        // Arriving at Add is arriving at Add, however it came about: the undo
+        // bar of a receipt just saved sat over the next one's Save button.
+        ...reducer(state, { type: 'go', screen: 'add' }, today),
         sharedText: action.text ?? null,
         sharedFile: action.file ?? null,
         shareId: (state.shareId ?? 0) + 1,
         intentStart: action.start,
+        openWaiting: action.waitingId ?? null,
       };
+    case 'waiting': {
+      // One saved or removed while the phone was being asked is not put back.
+      const spent = new Set(state.spentWaiting);
+      return { ...state, waiting: action.orders.filter((w) => !spent.has(w.id)) };
+    }
+    case 'waiting-unreadable':
+      return { ...state, waiting: state.waiting?.map((w) => (w.id === action.id ? { ...w, read: { kind: 'unreadable' } } : w)) };
+    case 'remove-waiting':
+      return { ...state, ...withoutWaiting(state, action.ids) };
     case 'intent-started':
       return { ...state, intentStart: undefined };
     case 'go':
@@ -257,6 +292,9 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
         // The undo is gone, so what was said about the receipt it held goes too.
         alertsSent: state.justDeleted ? pruneSent(state.alertsSent, state.receipts) : state.alertsSent,
         screen: action.screen,
+        // A waiting order is on the home list until it is saved, so the next
+        // visit to Add is for whatever the person came to add.
+        ...(state.openWaiting ? { sharedText: null, sharedFile: null, openWaiting: null } : {}),
         selId: action.screen === 'detail' || action.screen === 'edit' || action.screen === 'pack' ? state.selId : null,
       };
     case 'open': {
@@ -830,6 +868,8 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
       return {
         ...state,
         receipts: [...state.receipts, action.receipt],
+        ...(action.fromWaiting && state.openWaiting ? withoutWaiting(state, [state.openWaiting]) : {}),
+        openWaiting: null,
         screen: 'home',
         sharedText: null,
         sharedFile: null,
@@ -983,6 +1023,11 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
         // who the person is, and erasing everything has to take it. The same
         // as `erasedFrom` writes to the store.
         settings: { ...state.settings, letterName: '' },
+        // The orders not yet saved are this person's purchases as well.
+        ...withoutWaiting(state, (state.waiting ?? []).map((w) => w.id)),
+        openWaiting: null,
+        sharedText: null,
+        sharedFile: null,
         justDeleted: null,
         justKept: null, justReturned: null, justSent: null, justAdded: null, justUnswapped: null, justSwapped: null,
         restored: null,
@@ -1167,7 +1212,10 @@ export function useApp() {
       reviewAsked: state.reviewAsked,
     });
     setSaveFailed(!ok);
-  }, [state.embedded, state.version, state.receipts, state.updates, state.onboardingSeen, state.settings, state.alertsSent, state.alertsLate, state.reviewAsked]);
+    // Only once the receipt made from it is written: a save that failed keeps
+    // the order waiting, which is then the only copy.
+    if (ok && state.spentWaiting?.length) void removeWaiting(state.spentWaiting);
+  }, [state.spentWaiting, state.embedded, state.version, state.receipts, state.updates, state.onboardingSeen, state.settings, state.alertsSent, state.alertsLate, state.reviewAsked]);
 
   /*
    * Pictures whose receipt has gone, cleared once per launch.
@@ -1236,22 +1284,34 @@ export function useApp() {
   }, [state.embedded]);
 
   /*
-   * Anything shared in through the iPhone's share sheet (src/lib/share-inbox.ts),
-   * collected when the app opens and each time it comes back to the front —
-   * which is when someone who just shared an order email arrives here.
+   * The orders waiting on the phone (src/lib/share-inbox.ts), looked for when
+   * the app opens and each time it comes back to the front — which is when
+   * someone who just shared an order email arrives here, and is taken to it.
    */
+  const openedShares = useRef(new Set<string>());
+  const alertsOn = state.settings.deadlineAlerts;
   useEffect(() => {
     if (state.embedded || !isNative()) return;
     const collect = () => {
       if (document.visibilityState !== 'visible') return;
-      void takeShared().then((incoming) => {
-        if (incoming) rawDispatch({ type: 'incoming', ...incoming });
-      });
+      void (async () => {
+        const found = await listInbox(alertsOn);
+        if (!found) return;
+        const id = openAtOnce(found.items, openedShares.current, Date.now());
+        // A Siri action asked for something in particular, so that comes first;
+        // the order is on the list.
+        if (found.start) rawDispatch({ type: 'incoming', start: found.start });
+        else if (id) {
+          openedShares.current.add(id);
+          await openWaitingOrder(found.items.find((i) => i.id === id)!, rawDispatch);
+        }
+        rawDispatch({ type: 'waiting', orders: await readAllWaiting(found.items, ukDay(new Date())) });
+      })();
     };
     collect();
     document.addEventListener('visibilitychange', collect);
     return () => document.removeEventListener('visibilitychange', collect);
-  }, [state.embedded]);
+  }, [state.embedded, alertsOn]);
 
   /*
    * The Home Screen widget's next deadlines, rewritten whenever the receipts

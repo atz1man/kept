@@ -1,0 +1,138 @@
+import { useEffect, useRef, useState } from 'react';
+import { color, radius } from '../../tokens';
+import { fmtDate } from '../../lib/dates';
+import { money } from '../../lib/money';
+import { triage, type SetAside, type WaitingOrder } from '../../lib/share-inbox';
+import type { Receipt } from '../../lib/types';
+import { Pressable } from './Pressable';
+import { ChevronRight } from './Icons';
+
+const WHY: Record<SetAside, string> = {
+  saved: 'Same order number as a receipt you’ve saved',
+  repeated: 'Another email about an order above',
+  refund: 'Looks like a refund or a return',
+  'not-goods': 'Nothing in it that could go back',
+  'no-total': 'No total found in it',
+  unreadable: 'Quids In couldn’t read it',
+};
+
+/** How many are shown before "Show all". */
+const FIRST = 3;
+
+function title(w: WaitingOrder): string {
+  const { read } = w;
+  if (read.kind === 'document') return `A ${read.what} you ${w.from === 'share' ? 'shared' : 'kept'}`;
+  if (read.kind === 'other' && read.line) return read.line;
+  if (read.kind !== 'order') return w.from === 'share' ? 'Something you shared' : 'An email';
+  return [read.store ?? 'Shop not recognised', read.amount === null ? null : money(read.amount)].filter(Boolean).join(' · ');
+}
+
+function detail(w: WaitingOrder): string {
+  const came = `${w.from === 'share' ? 'Shared' : 'From your email'}${w.at === null ? '' : ` ${fmtDate(new Date(w.at))}`}`;
+  return w.read.kind === 'order' && w.read.item ? `${w.read.item} · ${came}` : came;
+}
+
+/**
+ * The orders waiting to be checked, on the home screen (lib/share-inbox.ts).
+ * A list to work through, never receipts already: nothing here counts towards
+ * the money or the deadlines until the person has looked at it and saved it.
+ */
+export function WaitingOrders({ waiting, receipts, onOpen, onRemove }: {
+  waiting: readonly WaitingOrder[];
+  receipts: readonly Receipt[];
+  onOpen: (w: WaitingOrder) => void;
+  onRemove: (ids: string[]) => void;
+}) {
+  const [showAside, setShowAside] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const { orders, aside } = triage(waiting, receipts);
+  // A backlog must not bury the deadlines under it.
+  const shown = showAll || orders.length <= FIRST + 1 ? orders : orders.slice(0, FIRST);
+
+  // The button pressed goes with its row, and focus with it: hand it to the
+  // heading, or to the screen's own when that was the last of them.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const removing = useRef(false);
+  useEffect(() => {
+    if (!removing.current) return;
+    removing.current = false;
+    heading.current?.focus({ preventScroll: true });
+  });
+  const remove = (ids: string[]) => {
+    removing.current = true;
+    if (ids.length === waiting.length) document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
+    onRemove(ids);
+  };
+
+  if (waiting.length === 0) return null;
+  const row = (w: WaitingOrder, note: string) => (
+    <li key={w.id} data-waiting={w.id} style={{ display: 'flex', alignItems: 'stretch' }}>
+      <Pressable
+        className="k-row-plain"
+        onClick={() => onOpen(w)}
+        style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '12px 4px 12px 16px', textAlign: 'left' }}
+      >
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>{title(w)}</span>
+          <span style={{ display: 'block', fontSize: 13, color: color.muted, lineHeight: 1.45, marginTop: 2, overflowWrap: 'anywhere' }}>{note}</span>
+        </span>
+        <ChevronRight />
+      </Pressable>
+      <Pressable
+        className="k-row-plain"
+        onClick={() => remove([w.id])}
+        aria-label={`Remove ${title(w)}`}
+        style={{ width: 'auto', minWidth: 44, minHeight: 44, flexShrink: 0, display: 'flex', alignItems: 'center', padding: '0 14px 0 8px', fontSize: 13, fontWeight: 600, color: color.bodyStrong }}
+      >
+        Remove
+      </Pressable>
+    </li>
+  );
+
+  return (
+    <section aria-labelledby="waiting-title" data-waiting-orders style={{ marginBottom: 16 }}>
+      <h2 id="waiting-title" ref={heading} tabIndex={-1} style={{ margin: '4px 4px 4px', fontSize: 16, fontWeight: 600 }}>
+        {orders.length === 0 ? 'No new orders waiting' : orders.length === 1 ? '1 order to check' : `${orders.length} orders to check`}
+      </h2>
+      <p style={{ margin: '0 4px 10px', fontSize: 13, lineHeight: 1.5, color: color.body }}>
+        {orders.length === 0
+          ? 'What arrived doesn’t look like a new order.'
+          : 'Not counted or reminded about until you save them. They stay on this phone.'}
+      </p>
+      {orders.length > 0 && <ul className="k-group">{shown.map((w) => row(w, detail(w)))}</ul>}
+      {shown.length < orders.length && (
+        <Pressable
+          onClick={() => setShowAll(true)}
+          style={{ minHeight: 44, padding: '10px 4px', textAlign: 'left', fontSize: 13.5, fontWeight: 600, color: color.accentInk }}
+        >
+          {`Show all ${orders.length}`}
+        </Pressable>
+      )}
+      {aside.length > 0 && (
+        <>
+          <Pressable
+            onClick={() => setShowAside(!showAside)}
+            aria-expanded={showAside}
+            style={{ minHeight: 44, padding: '10px 4px', textAlign: 'left', fontSize: 13.5, fontWeight: 600, color: color.accentInk }}
+          >
+            {`${showAside ? 'Hide' : 'Show'} ${aside.length} that ${aside.length === 1 ? 'doesn’t look like a new order' : 'don’t look like new orders'}`}
+          </Pressable>
+          {showAside && (
+            <>
+              <ul className="k-group">{aside.map(({ order, why }) => row(order, WHY[why]))}</ul>
+              {aside.length > 1 && (
+                <Pressable
+                  className="k-row-white k-secondary"
+                  onClick={() => remove(aside.map((a) => a.order.id))}
+                  style={{ marginTop: 9, padding: 13, textAlign: 'center', background: color.surface, border: `1px solid ${color.borderSoft}`, borderRadius: radius.control, fontWeight: 600, fontSize: 14 }}
+                >
+                  {`Remove these ${aside.length}`}
+                </Pressable>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

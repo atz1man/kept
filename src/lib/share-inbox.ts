@@ -1,9 +1,14 @@
+import type { Pence } from './money';
+import { parseReceiptText } from './parse';
+import type { Receipt } from './types';
+
 /**
- * What the iPhone's share extension hands the app (packages/share-inbox).
+ * The orders waiting on an iPhone to be added (packages/share-inbox).
  *
  * Someone shares an order email's text, a PDF of an order, or a screenshot
- * from another app; the extension keeps it in the App Group container on the
- * phone and the app collects it the next time it is in front. Apple does not
+ * from another app, or an Email automation in Shortcuts passes one on; each is
+ * kept in the App Group container on the phone until its receipt is saved or
+ * the person removes it, and the app looks each time it is in front. Apple does not
  * let a share extension open its app, so this is the one honest route — and
  * the item goes into the same Add screen a paste or a picked file does, read
  * by the same code, so nothing about a shared order is read differently.
@@ -39,9 +44,105 @@ export function incomingFrom(item: InboxItem | null | undefined): Incoming | nul
   }
   if (item.mime === 'text/plain') {
     const text = new TextDecoder('utf-8').decode(data).trim();
+    // An automation can hand a message over as its HTML, under the name of
+    // text. The file reader takes the markup off; the paste box would show it.
+    if (/^(?:<!doctype html|<html|<head|<body|<meta|<table|<div)\b/i.test(text)) {
+      return { file: new File([text], 'order.html', { type: 'text/html' }) };
+    }
     return text ? { text } : null;
   }
   return { file: new File([data], item.name || 'shared', { type: item.mime }) };
+}
+
+/** What was made of a waiting item without anybody looking at it: enough to list it, never enough to save it. */
+export type WaitingRead =
+  | { kind: 'order'; store: string | null; amount: Pence | null; item: string | null; orderRef: string | null }
+  /** A PDF or a picture: read when it is opened, which is where the readers are. */
+  | { kind: 'document'; what: 'PDF' | 'picture' }
+  /** Read, and it is not a purchase that could go back. Its first line, so the person can tell which email it was. */
+  | { kind: 'other'; why: 'refund' | 'not-goods' | 'no-total'; line: string }
+  | { kind: 'unreadable' };
+
+export interface WaitingOrder {
+  id: string;
+  name: string;
+  mime: string;
+  /** Shared by hand, or passed on by an automation nobody was watching. */
+  from: 'share' | 'mail';
+  /** When it was kept, in ms; null for one an earlier version left. */
+  at: number | null;
+  read: WaitingRead;
+}
+
+export function readWaitingText(text: string, today: Date): WaitingRead {
+  const outcome = parseReceiptText(text, today);
+  const line = (text.split('\n').map((l) => l.trim()).find(Boolean) ?? '').slice(0, 80);
+  if (!outcome.ok) return { kind: 'other', why: 'no-total', line };
+  const v = outcome.value;
+  if (v.refund) return { kind: 'other', why: 'refund', line };
+  if (v.notGoods) return { kind: 'other', why: 'not-goods', line };
+  return { kind: 'order', store: v.store, amount: v.foreignTotal ? null : v.amount, item: v.item, orderRef: v.orderRef };
+}
+
+const refKey = (ref: string | null | undefined) => {
+  const key = (ref ?? '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  // "1234" is a till's counter as often as it is an order.
+  return key.length >= 5 ? key : null;
+};
+
+const sameOrder = (a: { store: string | null; orderRef?: string | null }, b: { store: string | null; orderRef?: string | null }) => {
+  const ref = refKey(a.orderRef);
+  return ref !== null && ref === refKey(b.orderRef) && (a.store === null || b.store === null || a.store === b.store);
+};
+
+export type SetAside = 'saved' | 'repeated' | 'refund' | 'not-goods' | 'no-total' | 'unreadable';
+
+/**
+ * The waiting list in two: what looks like a new order, and what does not and
+ * why. Nothing is thrown away on this judgement; it only decides which are
+ * put in front of the person first.
+ *
+ * One order sends several emails (confirmed, dispatched, delivered), and all
+ * of them match "order" in an automation, so the same order number a second
+ * time is set aside. What somebody shared BY HAND is only ever set aside as
+ * already saved or repeated: they chose it, so "no total" is a thing to put
+ * right on the Add screen, not a reason to doubt them.
+ */
+export function triage(
+  waiting: readonly WaitingOrder[],
+  receipts: readonly Pick<Receipt, 'store' | 'orderRef'>[],
+): { orders: WaitingOrder[]; aside: { order: WaitingOrder; why: SetAside }[] } {
+  const orders: WaitingOrder[] = [];
+  const aside: { order: WaitingOrder; why: SetAside }[] = [];
+  const doubt = (w: WaitingOrder): SetAside | null => {
+    const { read } = w;
+    if (read.kind === 'unreadable') return 'unreadable';
+    if (read.kind === 'other') return w.from === 'mail' ? read.why : null;
+    if (read.kind === 'document') return null;
+    if (receipts.some((r) => sameOrder(r, read))) return 'saved';
+    if (read.amount === null && w.from === 'mail') return 'no-total';
+    if (orders.some((o) => o.read.kind === 'order' && sameOrder(o.read, read))) return 'repeated';
+    return null;
+  };
+  for (const w of waiting) {
+    const why = doubt(w);
+    if (why) aside.push({ order: w, why });
+    else orders.push(w);
+  }
+  return { orders, aside };
+}
+
+/** How long after sharing something a person opening the app has come to add it. */
+export const JUST_SHARED_MS = 30 * 60_000;
+
+/**
+ * The one to open on arrival, or null for the list. Only a thing shared by
+ * hand moments ago, alone, and not already opened this time round: a launch
+ * a day later goes to the person's receipts, with the order waiting on them.
+ */
+export function openAtOnce(items: readonly Pick<WaitingOrder, 'id' | 'from' | 'at'>[], opened: ReadonlySet<string>, now: number): string | null {
+  const fresh = items.filter((i) => i.from === 'share' && !opened.has(i.id) && i.at !== null && now - i.at >= 0 && now - i.at < JUST_SHARED_MS);
+  return fresh.length === 1 ? fresh[0].id : null;
 }
 
 /** Where a Siri or Shortcuts action (ios/App/App/QuidsInIntents.swift) asks the app to start. */

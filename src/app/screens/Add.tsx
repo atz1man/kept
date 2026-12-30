@@ -40,7 +40,8 @@ interface Props {
   trackedTotal: string;
   /** The policy feed, so a new purchase gets the window in force today. */
   updates: readonly PolicyUpdate[];
-  onSave: (r: Receipt) => void;
+  /** `fromShare`: made from the shared order this screen was opened with, not from something added since. */
+  onSave: (r: Receipt, fromShare: boolean) => void;
   onUpgrade: (plan: PlanId) => void;
   /** What this build sells at the cap (lib/pricing.ts). */
   offer: Offer;
@@ -193,7 +194,18 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
   // Read once, on arrival. A later keystroke must not re-trigger it.
   const [readShare, setReadShare] = useState(false);
 
+  /*
+   * Whether what is on the card came from the shared order this screen was
+   * opened with. Only then does saving use that order up: somebody who opens a
+   * waiting order, starts again and scans a different receipt has saved the
+   * other one. When it cannot be told, the order stays waiting — listed twice
+   * can be removed, and lost cannot be got back.
+   */
+  const origin = useRef<'share' | 'own'>('own');
+  const shareText = useRef<string | null>(null);
+
   const readText = (source: string) => {
+    if (origin.current === 'share') shareText.current = source;
     const outcome = parseReceiptText(source, today);
     if (!outcome.ok) {
       setParsed(null);
@@ -217,7 +229,10 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
     setArrivedOn(outcome.value.arrivedOn ?? '');
   };
 
-  const read = () => readText(text);
+  const read = () => {
+    origin.current = shareText.current !== null && text === shareText.current ? 'share' : 'own';
+    readText(text);
+  };
 
   /*
    * The blank card renders ABOVE the button that opens it, and focus stayed
@@ -234,6 +249,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
 
   /** The same card, blank: every field is one the person fills in. */
   const typeItIn = () => {
+    origin.current = 'own';
     focusFirstField.current = true;
     setParsed({
       store: null, policy: null, amount: null, purchasedOn: toISODate(today), dateFound: false, emailSentOn: null,
@@ -407,6 +423,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
 
   /** The camera itself in the iOS app, never the library; a file picker (or the phone's camera) on the web. */
   const startScan = () => {
+    origin.current = 'own';
     if (!isNative()) {
       photoInput.current?.click();
       return;
@@ -454,6 +471,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
   useEffect(() => {
     if (!sharedFile || readShare) return;
     setReadShare(true);
+    origin.current = 'share';
     void readFile(sharedFile);
     // One-shot, gated on the same flag as a shared text below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -462,6 +480,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
   useEffect(() => {
     if (!sharedText || readShare) return;
     setReadShare(true);
+    origin.current = 'share';
     readText(sharedText);
     // readText is stable enough for this one-shot: the effect is gated on a
     // flag, so a changing identity cannot make it fire twice.
@@ -604,7 +623,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
       distance: online,
       gotcha: policy?.gotcha,
       status: 'active',
-    });
+    }, origin.current === 'share');
     setSaving(false);
   };
 
@@ -721,7 +740,10 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
           const f = e.target.files?.[0];
           // Cleared so choosing the same photo again still fires.
           e.target.value = '';
-          if (f) void scanPhoto(f);
+          if (f) {
+            origin.current = 'own';
+            void scanPhoto(f);
+          }
         }}
       />
       {/* The receipt that came as a file: a PDF e-receipt or invoice, an
@@ -738,7 +760,10 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
-          if (f) void readFile(f);
+          if (f) {
+            origin.current = 'own';
+            void readFile(f);
+          }
         }}
       />
 

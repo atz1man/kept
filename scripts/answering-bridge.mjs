@@ -12,8 +12,8 @@
  * it survives a reload, as a phone's Documents directory does; `slowMirrorMs`
  * delays reading the library's mirror file, as a slow disk would.
  */
-export async function answeringBridge(ctx, { shot = '', disk = {}, slowMirrorMs = 0, notifications = 'granted', documentScan = null, appStore = null } = {}) {
-  await ctx.addInitScript(({ shot, disk, slowMirrorMs, notifications, documentScan, appStore }) => {
+export async function answeringBridge(ctx, { shot = '', disk = {}, slowMirrorMs = 0, notifications = 'granted', documentScan = null, appStore = null, inbox = null } = {}) {
+  await ctx.addInitScript(({ shot, disk, slowMirrorMs, notifications, documentScan, appStore, inbox }) => {
     const w = window;
     w.webkit = { messageHandlers: { bridge: { postMessage: () => {} } } };
     const KEY = '__keptDisk';
@@ -114,6 +114,29 @@ export async function answeringBridge(ctx, { shot = '', disk = {}, slowMirrorMs 
     );
     plugins.LocalNotifications.removeListener = async () => {};
     /*
+     * The orders waiting (packages/share-inbox), as the files on a phone are:
+     * kept across a reload, listed and read without being used up, and gone
+     * only when removed. `__keptInbox()` is what is left; `__arrive(item)` is
+     * one more while the app is open.
+     */
+    if (inbox !== null) {
+      const INBOX = '__keptInbox';
+      if (sessionStorage.getItem(INBOX) === null) sessionStorage.setItem(INBOX, JSON.stringify(inbox));
+      const held = () => JSON.parse(sessionStorage.getItem(INBOX));
+      const hold = (all) => sessionStorage.setItem(INBOX, JSON.stringify(all));
+      w.__keptInbox = held;
+      w.__arrive = (item) => (hold([...held(), item]), document.dispatchEvent(new Event('visibilitychange')));
+      plugins.ShareInbox = {
+        list: async () => ({ items: held().map(({ text, ...note }) => note), open: null }),
+        read: async ({ id }) => {
+          const it = held().find((i) => i.id === id);
+          return { base64: it ? btoa(String.fromCharCode(...new TextEncoder().encode(it.text))) : null };
+        },
+        remove: async ({ ids }) => hold(held().filter((i) => !ids.includes(i.id))),
+      };
+      w.Capacitor.PluginHeaders.push({ name: 'ShareInbox', methods: ['list', 'read', 'remove'].map((name) => ({ name, rtype: 'promise' })) });
+    }
+    /*
      * The document camera (packages/receipt-scanner), declared only when a
      * test hands it pages — or 'cancel' — so every other context is a build
      * without it, and the scan falls back to the camera as it would there.
@@ -212,5 +235,5 @@ export async function answeringBridge(ctx, { shot = '', disk = {}, slowMirrorMs 
     const getPhoto = plugins.Camera.getPhoto;
     w.__cameraShots = 0;
     plugins.Camera.getPhoto = async (o) => ((w.__cameraShots += 1), getPhoto(o));
-  }, { shot, disk, slowMirrorMs, notifications, documentScan, appStore });
+  }, { shot, disk, slowMirrorMs, notifications, documentScan, appStore, inbox });
 }

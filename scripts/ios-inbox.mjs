@@ -1,0 +1,128 @@
+/**
+ * The orders waiting on the phone, walked in the bundle that ships.
+ *
+ * What it holds is that no order is lost: one opened and left is still there
+ * after a restart, one is removed only when its own receipt is saved, and what
+ * an automation brings in by mistake is set aside with a reason rather than
+ * dropped or saved. Called by ios-bundle.mjs; the files are the bridge's.
+ */
+import { answeringBridge } from './answering-bridge.mjs';
+
+const mail = (id, text, over = {}) => ({ id, name: 'order.txt', mime: 'text/plain', from: 'mail', at: String(Date.now() - 5000), text, ...over });
+const day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+export async function checkInbox(browser, origin, failures, { axe, picture = async () => {} } = {}) {
+  const say = (what, saw) => failures.push({ what: `waiting orders: ${what}`, saw: String(saw).slice(0, 900) });
+  const expect = (ok, what, saw) => ok || say(what, saw);
+  const open = async (inbox, viewport = { width: 390, height: 844 }) => {
+    const c = await browser.newContext({ viewport });
+    await answeringBridge(c, { inbox });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => say('the page raised an error', e.message));
+    p.setDefaultTimeout(8000);
+    await p.goto(`${origin}/`, { waitUntil: 'networkidle' });
+    return { c, p };
+  };
+  const skip = async (p) => {
+    const b = p.getByRole('button', { name: /^Skip/ });
+    if (await b.count()) await b.first().click();
+  };
+  const ids = (p) => p.evaluate(() => window.__keptInbox().map((i) => i.id));
+  const listed = (p) => p.locator('[data-waiting]').evaluateAll((els) => els.map((e) => e.dataset.waiting));
+
+  const automation = async () => {
+    const { c, p } = await open([
+      mail('1-a', `Thanks for your ASOS order\nOrder number: 123456789\nOrder date: ${day}\nBlack jeans £32.00\nTotal £32.00`),
+      mail('2-b', `ASOS\nYour order 123456789 is on its way\nOrder number: 123456789\nTotal £32.00`),
+      mail('3-c', `<html><body><p>Thanks for your order from Boots</p><p>Order date: ${day}</p><p>Total £18.50</p></body></html>`),
+      mail('4-d', 'In order to join the call, press 1'),
+    ]);
+    await skip(p);
+    await p.getByRole('heading', { name: '2 orders to check' }).waitFor();
+    expect((await listed(p)).join() === '1-a,3-c', 'the two orders are not the two listed first', await listed(p));
+    await picture(p, 'home');
+    if (axe) {
+      await p.evaluate(axe);
+      const bad = await p.evaluate(async () => (await window.axe.run('[data-waiting-orders]')).violations.map((v) => v.id));
+      expect(bad.length === 0, 'accessibility faults', bad);
+    }
+    const aside = p.getByRole('button', { name: /^Show 2 that/ });
+    await aside.click();
+    const text = await p.locator('[data-waiting-orders]').innerText();
+    expect(/Another email about an order above/.test(text) && /No total found/.test(text), 'the ones set aside do not say why', text);
+    await picture(p, 'aside');
+
+    // Opened, then left: still waiting, and still there after a restart.
+    await p.locator('[data-waiting="1-a"] button').first().click();
+    await p.locator('#add-found').waitFor();
+    await p.reload({ waitUntil: 'networkidle' });
+    await p.getByRole('heading', { name: '2 orders to check' }).waitFor();
+    expect((await ids(p)).length === 4, 'an order opened and not saved was lost', await ids(p));
+
+    // Opened, then a different receipt typed in and saved: the order stays.
+    await p.locator('[data-waiting="1-a"] button').first().click();
+    await p.locator('#add-found').waitFor();
+    await p.getByRole('button', { name: 'Start again' }).click();
+    await p.getByRole('button', { name: /Type it in yourself/ }).click();
+    await p.locator('#add-item').fill('Something else');
+    await p.locator('#add-store').fill('Argos');
+    await p.locator('#add-total').fill('10.00');
+    await p.getByText('In a shop', { exact: true }).click();
+    await p.getByRole('button', { name: 'Save receipt' }).click();
+    await p.getByRole('heading', { name: '2 orders to check' }).waitFor();
+    expect((await ids(p)).includes('1-a'), 'saving another receipt used the order up', await ids(p));
+
+    // Saved: gone from the list and the phone, with the receipt in the library
+    // and the later email about it now known to be the same order.
+    await p.locator('[data-waiting="1-a"] button').first().click();
+    await p.locator('#add-found').waitFor();
+    await picture(p, 'add');
+    await p.getByRole('button', { name: 'Save receipt' }).click();
+    await p.getByRole('heading', { name: '1 order to check' }).waitFor();
+    await p.waitForFunction(() => !window.__keptInbox().some((i) => i.id === '1-a'));
+    expect((await ids(p)).join() === '2-b,3-c,4-d', 'saving removed the wrong ones', await ids(p));
+    await p.getByRole('button', { name: /^Show 2 that/ }).click();
+    expect(/receipt you’ve saved/.test(await p.locator('[data-waiting-orders]').innerText()), 'the saved order’s next email is not recognised', '');
+
+    // Removing: focus is not dropped, and it is off the phone.
+    await p.getByRole('button', { name: 'Remove these 2' }).click();
+    await p.waitForFunction(() => window.__keptInbox().length === 1);
+    expect((await p.evaluate(() => document.activeElement?.id)) === 'waiting-title', 'removing lost the keyboard’s place', await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
+    await p.getByRole('button', { name: /^Remove Boots/ }).click();
+    await p.waitForFunction(() => window.__keptInbox().length === 0);
+    expect((await p.locator('[data-waiting-orders]').count()) === 0, 'the list stays when nothing is waiting', '');
+    await c.close();
+  };
+
+  const shared = async () => {
+    // One shared by hand opens at once; a second while the app is open does not lose the first.
+    const { c, p } = await open([mail('1-s', `ASOS order\nOrder date: ${day}\nTotal £32.00`, { from: 'share' })]);
+    await p.locator('#add-found').waitFor();
+    await p.evaluate((d) => window.__arrive({ id: '2-s', name: 'order.txt', mime: 'text/plain', from: 'share', at: String(Date.now()), text: `Boots order\nOrder date: ${d}\nTotal £18.50` }), day);
+    await p.waitForFunction(() => /Boots/.test(document.querySelector('main')?.innerText ?? ''));
+    expect((await ids(p)).length === 2, 'a second share replaced the first', await ids(p));
+    await p.getByRole('button', { name: 'Save receipt' }).click();
+    await p.getByRole('heading', { name: '1 order to check' }).waitFor();
+    expect((await listed(p)).join() === '1-s', 'the first share is not waiting', await listed(p));
+    await c.close();
+  };
+
+  const small = async () => {
+    const { c, p } = await open([...[1, 2, 3, 4, 5].map((n) => mail(`${n}-v`, `Thanks for your order from Victorian Plumbing\nTotal £1,23${n}.00`))], { width: 320, height: 568 });
+    await skip(p);
+    await p.getByRole('button', { name: 'Show all 5' }).waitFor();
+    expect((await listed(p)).length === 3, 'a backlog is not cut short', await listed(p));
+    await picture(p, 'small');
+    await p.getByRole('button', { name: 'Show all 5' }).click();
+    expect((await listed(p)).length === 5, 'Show all does not', await listed(p));
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= 320), 'the list is wider than a small phone', '');
+    await p.getByRole('button', { name: /^Settings/ }).first().click();
+    await p.getByRole('button', { name: 'Collect them automatically' }).click();
+    await p.getByRole('link', { name: 'Open Shortcuts' }).waitFor();
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= 320), 'the set-up steps are wider than a small phone', '');
+    await picture(p, 'setup');
+    await c.close();
+  };
+
+  await Promise.all([automation, shared, small].map((f) => f().catch((e) => say(`${f.name} stopped`, e.message))));
+}

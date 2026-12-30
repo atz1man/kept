@@ -81,6 +81,14 @@ export function Privacy() {
           </Section>
         )}
 
+        {isNative() && (
+          <Section title="Order emails you pass on">
+            Quids In cannot read your email. If you share an order with it, or set up an automation in Apple’s Shortcuts
+            app that passes order emails on, the text or file you passed on is kept on this phone until you save it as a
+            receipt or remove it. It is read here and sent nowhere.
+          </Section>
+        )}
+
         <Section title="Links to shops">
           Each receipt links to its shop's own returns page. Quids In opens it only when you tap it, in your browser, and
           sends nothing with it: no receipt, no amount, not even that you came from Quids In. What happens on the shop's

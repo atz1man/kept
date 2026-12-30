@@ -26,9 +26,10 @@ import { Edit } from './screens/Edit';
 import { Home } from './screens/Home';
 import { Onboarding } from './screens/Onboarding';
 const ClaimPack = lazy(() => import('./screens/ClaimPack').then((m) => ({ default: m.ClaimPack })));
+const WaitingOrders = lazy(() => import('./components/WaitingOrders').then((m) => ({ default: m.WaitingOrders })));
 const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })));
 import { Watch } from './screens/Watch';
-import { offerOf, quotaFull, useApp } from './state';
+import { offerOf, openWaitingOrder, quotaFull, useApp } from './state';
 import { useAppStore } from './purchases';
 import type { PlanId } from '../lib/app-store';
 import { backTarget, screenDepth } from './back';
@@ -482,6 +483,18 @@ export function App() {
                 }
               : undefined
           }
+          waiting={
+            state.waiting?.length ? (
+              <Suspense fallback={null}>
+                <WaitingOrders
+                  waiting={state.waiting}
+                  receipts={state.receipts}
+                  onOpen={(w) => void openWaitingOrder(w, dispatch)}
+                  onRemove={(ids) => dispatch({ type: 'remove-waiting', ids })}
+                />
+              </Suspense>
+            ) : undefined
+          }
           onClearSamples={() => dispatch({ type: 'clear-samples' })}
           onAdd={(start) => {
             setAddStart(start);
@@ -560,7 +573,7 @@ export function App() {
           quotaFull={quotaFull(state)}
           trackedTotal={money(sumPence(state.receipts.filter(countsAsMoney(state.receipts)).map((r) => r.amount)))}
           updates={state.updates}
-          onSave={(receipt) => dispatch({ type: 'add', receipt })}
+          onSave={(receipt, fromWaiting) => dispatch({ type: 'add', receipt, fromWaiting })}
           onUpgrade={upgrade}
           offer={offer}
           store={state.store}

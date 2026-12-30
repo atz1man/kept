@@ -29,6 +29,8 @@
 		D964AC3F47AF507C6E430429 /* QuidsInIntentsCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10479C41D9CDB33FBA85C0EF /* QuidsInIntentsCore.swift */; };
 		E02FF6F3F74714649234C263 /* QuidsInShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 1A0011145CB9522EFC56608C /* QuidsInShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E0F0CA94954E0BA0D348314C /* QuidsInIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23D0202588DB2632D66C1234 /* QuidsInIntents.swift */; };
+		A17C0E5B4D2F48C39B6E7002 /* OrderInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17C0E5B4D2F48C39B6E7001 /* OrderInbox.swift */; };
+		A17C0E5B4D2F48C39B6E7003 /* OrderInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17C0E5B4D2F48C39B6E7001 /* OrderInbox.swift */; };
 		F4861C30E3CA1859BA7C4585 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 582A4D53B78EE7DE84BD517B /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -71,6 +73,7 @@
 		1A0011145CB9522EFC56608C /* QuidsInShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = QuidsInShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		211CD560D14DEAFAEB650FF6 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		23D0202588DB2632D66C1234 /* QuidsInIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuidsInIntents.swift; sourceTree = "<group>"; };
+		A17C0E5B4D2F48C39B6E7001 /* OrderInbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrderInbox.swift; sourceTree = "<group>"; };
 		280E7491A0D8C65D9089C22F /* QuidsInWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = QuidsInWidget.entitlements; sourceTree = "<group>"; };
 		28B4A54A0BCC74B436E66092 /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = DEVELOPER_DIR; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -188,6 +191,7 @@
 				98BC29507F91C0048EA7641A /* App.entitlements */,
 				10479C41D9CDB33FBA85C0EF /* QuidsInIntentsCore.swift */,
 				23D0202588DB2632D66C1234 /* QuidsInIntents.swift */,
+				A17C0E5B4D2F48C39B6E7001 /* OrderInbox.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -405,6 +409,7 @@
 				5CE4E0DE1E6A7E5C00000002 /* SceneDelegate.swift in Sources */,
 				D964AC3F47AF507C6E430429 /* QuidsInIntentsCore.swift in Sources */,
 				E0F0CA94954E0BA0D348314C /* QuidsInIntents.swift in Sources */,
+				A17C0E5B4D2F48C39B6E7002 /* OrderInbox.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -413,6 +418,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0F9E6C466B151DAB13C129D5 /* ShareViewController.swift in Sources */,
+				A17C0E5B4D2F48C39B6E7003 /* OrderInbox.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

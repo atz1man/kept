@@ -163,7 +163,7 @@ export function shareRoute(native: boolean): ShareRoute {
       // shares SELECTED text, not a whole message, so the line says what to
       // select; a PDF or a screenshot shares whole. Apple does not let an
       // extension open its app, so it says the order is waiting here.
-      body: 'In Mail, select the order’s text, tap Share and choose Quids In — or share its PDF or a screenshot. It’s waiting here when you come back. Or copy it and paste it above.',
+      body: 'In Mail, select the order’s text, tap Share and choose Quids In — or share its PDF or a screenshot. It’s waiting here when you come back. Or copy it and paste it above. Settings shows how to have order emails arrive by themselves.',
     };
   }
   return {

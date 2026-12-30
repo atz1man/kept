@@ -518,6 +518,8 @@ export function Settings({ settings, receipts, embedded, onExport, onRestore, re
         </Group>
       )}
 
+      {!embedded && isNative() && <CollectEmails />}
+
       {/* The samples, on their own: Erase everything was the only way to be
           rid of all of them, and it takes the real receipts too. */}
       {receipts.some((r) => r.demo) && (
@@ -647,6 +649,53 @@ function Group({ marker, head, headId, foot, footId, between, children }: {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Setting up an Email automation, which only the person can do: Apple lets no
+ * app create one. The steps are Shortcuts' own words. The mail has to be in
+ * the iPhone's Mail app, because that is the mail an automation can see.
+ */
+function CollectEmails() {
+  const [open, setOpen] = useState(false);
+  const steps = [
+    'In Shortcuts, tap Automation, then New Automation, then Email.',
+    'In Subject Contains, type: order. Choose Run Immediately, then Next.',
+    'Choose New Blank Automation, search for Quids In, and pick Keep an order email.',
+    'Tap Email text, choose Shortcut Input, then Done.',
+  ];
+  return (
+    <Group
+      marker="collect"
+      head="Order emails"
+      headId="set-collect"
+      between={open && (
+        <div id="collect-steps" style={{ margin: '10px 16px 0' }}>
+          <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.55, color: color.bodyStrong }}>
+            {steps.map((s) => <li key={s} style={{ marginBottom: 6 }}>{s}</li>)}
+          </ol>
+          <a
+            href="shortcuts://"
+            style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 14, fontWeight: 600, color: color.accentInk }}
+          >
+            Open Shortcuts
+          </a>
+        </div>
+      )}
+      foot={
+        <p>
+          Your iPhone can pass order emails to Quids In as they arrive, on this phone and without us seeing them. Works with
+          email you have in Apple’s Mail app. Each one waits on your home screen for you to check and save.
+        </p>
+      }
+    >
+      <li>
+        <Pressable className="k-cell k-row-plain" aria-expanded={open} aria-controls={open ? 'collect-steps' : undefined} onClick={() => setOpen(!open)}>
+          <span className="k-cell-action">Collect them automatically</span>
+        </Pressable>
+      </li>
+    </Group>
   );
 }
 

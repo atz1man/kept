@@ -31,7 +31,7 @@ app_group.new_reference('App.entitlements') unless app_group.files.any? { |f| f.
 # the app itself. AppIntents is weakly linked because the app still runs on
 # iOS 15, where the framework does not exist and a strong link would stop it
 # launching at all.
-%w[QuidsInIntentsCore.swift QuidsInIntents.swift].each do |name|
+%w[QuidsInIntentsCore.swift QuidsInIntents.swift OrderInbox.swift].each do |name|
   next if app_group.files.any? { |f| f.path == name }
   ref = app_group.new_reference(name)
   app.add_file_references([ref])
@@ -87,6 +87,11 @@ EXTENSIONS.each do |ext|
   build_file = embed.add_file_reference(target.product_reference, true)
   build_file.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 end
+
+# The queue the share extension and the Shortcuts action both write: one file, compiled into both.
+share = project.targets.find { |t| t.name == 'QuidsInShare' }
+inbox = app_group.files.find { |f| f.path == 'OrderInbox.swift' }
+share.add_file_references([inbox]) unless share.source_build_phase.files_references.include?(inbox)
 
 project.save
 puts "App Group group.#{bundle_id}; targets: #{project.targets.map(&:name).join(', ')}"
