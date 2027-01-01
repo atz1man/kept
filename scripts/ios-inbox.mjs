@@ -7,6 +7,7 @@
  * dropped or saved. Called by ios-bundle.mjs; the files are the bridge's.
  */
 import { answeringBridge } from './answering-bridge.mjs';
+import { ukIsoDay } from './uk-day.mjs';
 
 const mail = (id, text, over = {}) => ({ id, name: 'order.txt', mime: 'text/plain', from: 'mail', at: String(Date.now() - 5000), text, ...over });
 const day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -124,5 +125,28 @@ export async function checkInbox(browser, origin, failures, { axe, picture = asy
     await c.close();
   };
 
-  await Promise.all([automation, shared, small].map((f) => f().catch((e) => say(`${f.name} stopped`, e.message))));
+  const undated = async () => {
+    // It waited nine days and does not say when it was bought. Today is not an
+    // answer: no deadline and no saving until somebody gives the date.
+    const { c, p } = await open([mail('1-u', 'Thanks for your order from Boots\nOrder number: 123456\nZebra lamp £45.00\nTotal £45.00', { at: String(Date.now() - 9 * 86_400_000) })]);
+    await skip(p);
+    await p.locator('[data-waiting="1-u"] button').first().click();
+    await p.locator('#add-found').waitFor();
+    await picture(p, 'undated');
+    const date = p.locator('#add-bought');
+    expect((await date.inputValue()) === '', 'a date nobody gave was filled in', await date.inputValue());
+    const answer = await p.locator('[data-add-answer]').innerText();
+    expect(/Add the day you bought it/.test(answer), 'a deadline is shown with no purchase date', answer);
+    const bar = p.locator('[data-save-bar] button');
+    expect((await bar.isDisabled()) && (await bar.innerText()) === 'Add the purchase date to save', 'an order with no date can be saved', await bar.innerText());
+    const bought = ukIsoDay(new Date(Date.now() - 10 * 86_400_000));
+    await date.fill(bought);
+    await p.getByRole('button', { name: 'Save receipt' }).click();
+    await p.waitForFunction(() => window.__keptInbox().length === 0);
+    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('kept.v1')).receipts.filter((r) => /Zebra lamp/.test(r.item)).map((r) => r.purchasedOn));
+    expect(saved.join() === bought, 'the date given is not the one saved', saved);
+    await c.close();
+  };
+
+  await Promise.all([automation, shared, small, undated].map((f) => f().catch((e) => say(`${f.name} stopped`, e.message))));
 }

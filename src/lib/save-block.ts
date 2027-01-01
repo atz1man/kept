@@ -19,7 +19,7 @@
  * And a purchase date in the future greyed the button out while it still
  * read "Save receipt" — the one refusal with no word for itself.
  */
-export type SaveBlock = 'quota' | 'store' | 'total' | 'bought' | 'how' | 'arrival' | 'window';
+export type SaveBlock = 'quota' | 'store' | 'total' | 'date' | 'bought' | 'how' | 'arrival' | 'window';
 
 export function saveBlock(s: {
   quotaFull: boolean;
@@ -28,6 +28,8 @@ export function saveBlock(s: {
   distance: boolean | null;
   needsStore: boolean;
   needsTotal: boolean;
+  /** An order from the waiting list that did not say when it was bought, and nobody has yet. */
+  needsDate?: boolean;
   windowError?: string;
 }): SaveBlock | null {
   // In the order the card asks them, top to bottom, so the button names the
@@ -35,6 +37,7 @@ export function saveBlock(s: {
   if (s.quotaFull) return 'quota';
   if (s.needsStore) return 'store';
   if (s.needsTotal) return 'total';
+  if (s.needsDate) return 'date';
   if (s.boughtError) return 'bought';
   if (s.distance === null) return 'how';
   if (s.arrivalError) return 'arrival';
@@ -46,6 +49,7 @@ export const SAVE_LABEL: Record<SaveBlock | 'none', string> = {
   quota: 'Unlock unlimited to save this',
   arrival: 'Fix the arrival date',
   bought: 'Fix the purchase date',
+  date: 'Add the purchase date to save',
   how: 'Say where you bought it',
   store: 'Add the shop to save',
   total: 'Add the total to save',

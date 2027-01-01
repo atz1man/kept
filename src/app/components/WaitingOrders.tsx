@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { color, radius } from '../../tokens';
-import { fmtDate } from '../../lib/dates';
+import { daysBetween, fmtDateNear, ukDay } from '../../lib/dates';
 import { money } from '../../lib/money';
 import { triage, type SetAside, type WaitingOrder } from '../../lib/share-inbox';
 import type { Receipt } from '../../lib/types';
@@ -27,8 +27,14 @@ function title(w: WaitingOrder): string {
   return [read.store ?? 'Shop not recognised', read.amount === null ? null : money(read.amount)].filter(Boolean).join(' · ');
 }
 
+/** The day this phone stored it, with its year where that is not this one; nothing for a day still to come, which is a wrong clock. */
+function keptDay(at: number | null): string {
+  const today = ukDay(new Date());
+  return at === null || daysBetween(ukDay(new Date(at)), today) < 0 ? '' : ` ${fmtDateNear(ukDay(new Date(at)), today)}`;
+}
+
 function detail(w: WaitingOrder): string {
-  const came = `${w.from === 'share' ? 'Shared' : 'From your email'}${w.at === null ? '' : ` ${fmtDate(new Date(w.at))}`}`;
+  const came = w.from === 'share' ? `Shared${keptDay(w.at)}` : `From your email${keptDay(w.at) && `, stored${keptDay(w.at)}`}`;
   return w.read.kind === 'order' && w.read.item ? `${w.read.item} · ${came}` : came;
 }
 

@@ -1,3 +1,4 @@
+import { daysBetween, fmtDateNear, fromISODate, ukDay } from './dates';
 import type { Pence } from './money';
 import { parseReceiptText } from './parse';
 import type { Receipt } from './types';
@@ -151,4 +152,24 @@ export type IntentStart = 'paste' | 'scan';
 /** The intent's word ("add" or "scan") as the Add screen's start, or null for anything else. */
 export function intentStart(open: string | null | undefined): IntentStart | null {
   return open === 'scan' ? 'scan' : open === 'add' ? 'paste' : null;
+}
+
+/**
+ * What can honestly be said about when a waiting order with no order date in
+ * it was bought: one fact, and that the fact is not the answer.
+ *
+ * Neither day is the purchase. `sentOn` is the email's own header, and a
+ * dispatch email is sent days after the order. `keptAt` is only this phone's
+ * clock when Quids In stored the item: a share, or an automation that may have
+ * run late. So they are said and never filled in. A day still to come is a
+ * wrong clock and is not repeated.
+ */
+export function undatedNote(sentOn: string | null, keptAt: number | null, today: Date): string {
+  const known = (d: Date, verb: string) =>
+    daysBetween(d, today) >= 0 ? ` It was ${verb} on ${fmtDateNear(d, today)}, which may not be the day you ordered.` : '';
+  const kept = keptAt === null ? null : new Date(keptAt);
+  const fact = sentOn !== null
+    ? known(fromISODate(sentOn), 'sent')
+    : kept && !Number.isNaN(kept.getTime()) ? known(ukDay(kept), 'put in Quids In') : '';
+  return `Quids In couldn’t find an order date in it.${fact} Check the email, your account with the shop or your bank.`;
 }

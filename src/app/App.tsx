@@ -570,6 +570,7 @@ export function App() {
           today={today}
           sharedText={state.sharedText ?? undefined}
           sharedFile={state.sharedFile ?? undefined}
+          waitingSince={state.openWaiting ? state.waiting?.find((w) => w.id === state.openWaiting)?.at ?? null : undefined}
           quotaFull={quotaFull(state)}
           trackedTotal={money(sumPence(state.receipts.filter(countsAsMoney(state.receipts)).map((r) => r.amount)))}
           updates={state.updates}

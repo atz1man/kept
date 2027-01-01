@@ -17,6 +17,7 @@ import { FREE_TIER_LIMIT } from '../../lib/quota';
 import { isNative } from '../../lib/mirror';
 import { savePhoto, scannedPhotoToKeep } from '../../lib/photos';
 import { shareRoute } from '../../lib/share';
+import { undatedNote } from '../../lib/share-inbox';
 import type { PolicyUpdate, Receipt } from '../../lib/types';
 import { ArrowRight, CameraGlyph, LogoMark, MailGlyph, ShareGlyph, Warning, ReceiptGlyph } from '../components/Icons';
 import { HowBought } from '../components/HowBought';
@@ -36,6 +37,12 @@ interface Props {
   sharedText?: string;
   /** A PDF or picture shared in from another app on iPhone (src/lib/share-inbox.ts), read as a picked file is. */
   sharedFile?: File;
+  /**
+   * Set when the order came off the waiting list: when this phone stored it,
+   * or null where that is not known. Undefined for everything else. It may
+   * have waited for days, so "today" is not a fair guess at when it was bought.
+   */
+  waitingSince?: number | null;
   quotaFull: boolean;
   trackedTotal: string;
   /** The policy feed, so a new purchase gets the window in force today. */
@@ -88,7 +95,7 @@ function PencilGlyph() {
 /** How the Add screen can be opened already doing something: the camera, the file picker, the paste box. */
 export type AddStart = 'scan' | 'file' | 'paste';
 
-export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, updates, onSave, onUpgrade, offer, store, onRestorePurchase, start, onStarted }: Props) {
+export function Add({ today, sharedText, sharedFile, waitingSince, quotaFull, trackedTotal, updates, onSave, onUpgrade, offer, store, onRestorePurchase, start, onStarted }: Props) {
   const route = shareRoute(isNative());
   const [text, setText] = useState(sharedText ?? '');
   const [parsed, setParsed] = useState<ParsedReceipt | null>(null);
@@ -142,6 +149,15 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
    * saying it is a guess.
    */
   const [boughtOn, setBoughtOn] = useState('');
+  /*
+   * A waiting order that does not say when it was bought. Today was filled in,
+   * as for a paste, and nine days later that saved a deadline nine days late,
+   * as a plain fact. Here the date is left empty, no deadline is shown, and it
+   * cannot be saved until somebody says. It stays on the waiting list meanwhile.
+   */
+  const [askDate, setAskDate] = useState(false);
+  /** Whether the empty date has been filled and cleared: only then is it a mistake rather than a question. */
+  const [dateTouched, setDateTouched] = useState(false);
   /*
    * A photographed paper receipt, read on this device. `scanning` is the
    * progress while it reads, null otherwise; `scanFailed` says it could not.
@@ -222,7 +238,10 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
     setDistance(true);
     setStoreName('');
     setTotalText('');
-    setBoughtOn(outcome.value.purchasedOn);
+    const ask = origin.current === 'share' && waitingSince !== undefined && !outcome.value.dateFound;
+    setAskDate(ask);
+    setDateTouched(false);
+    setBoughtOn(ask ? '' : outcome.value.purchasedOn);
     // The paste often says "Delivered 27 August" three lines above the total,
     // and this screen was asking the person to read it back out by hand.
     // Still a field they can clear or correct — it is pre-filled, not decided.
@@ -266,6 +285,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
     setStoreName('');
     setTotalText('');
     setBoughtOn(toISODate(today));
+    setAskDate(false);
     setArrivedOn('');
     setWindowText('');
     setWindowEdited(false);
@@ -519,7 +539,10 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
   const source = boxSource(text, scannedText, readFrom);
   const asScanned = source !== 'paste';
   const checks = parsed && !typedIn && !correcting ? toCheck(parsed, asScanned ? scanUnsure : [], asScanned ? scanMisread : []) : {};
-  const boughtError = dateTyped ? purchaseProblem(boughtOn, today) : undefined;
+  const needsDate = askDate && dateTyped && !boughtOn && !dateTouched;
+  const boughtError = dateTyped && !needsDate ? purchaseProblem(boughtOn, today) : undefined;
+  // No date to count from: no deadline, and nothing to check an arrival against.
+  const dateUnknown = askDate && (needsDate || !!boughtError);
   const purchasedOn = parsed ? (!dateTyped || boughtError ? parsed.purchasedOn : boughtOn) : '';
   const inForce = policy && parsed ? windowInForceFor(policy.name, purchasedOn, updates) : undefined;
   const knownWindow = inForce?.days ?? (policy ? windowFor(policy, online) : undefined) ?? (storeTyped ? UNKNOWN_STORE_WINDOW_DAYS : parsed?.windowDays ?? 0);
@@ -545,7 +568,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
    * and the app saved it anyway, which starts both statutory clocks early and
    * reports a live right as expired.
    */
-  const arrivalError = parsed && online && arrivedOn ? arrivalProblem(arrivedOn, purchasedOn, today) : undefined;
+  const arrivalError = parsed && online && arrivedOn ? arrivalProblem(arrivedOn, dateUnknown ? arrivedOn : purchasedOn, today) : undefined;
 
   const totalTyped = !!parsed && (parsed.amount === null || correcting);
   const typedTotal = totalTyped && totalText.trim() ? readAmount(totalText) : null;
@@ -553,7 +576,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
   const totalError = typedTotal && !typedTotal.ok ? typedTotal.error : undefined;
   const needsTotal = !!parsed && amount === null;
   const needsStore = !!parsed && storeTyped && !typed;
-  const block = parsed ? saveBlock({ quotaFull, arrivalError, boughtError, distance, needsStore, needsTotal, windowError }) : null;
+  const block = parsed ? saveBlock({ quotaFull, arrivalError, boughtError, distance, needsStore, needsTotal, needsDate, windowError }) : null;
   const cannotSave = block !== null;
 
   /*
@@ -630,7 +653,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
   const deadlineDay = addDays(fromISODate(windowStart ?? purchasedOn), effectiveWindow);
   const deadline = parsed ? fmtDateNear(deadlineDay, today) : '';
   const deadlineFloor = deadlineIsFloor({ store: savedStore, distance: online, windowStartsOn: windowStart });
-  const deadlineGone = parsed ? passedDeadline(deadlineDay, today, deadlineFloor) : null;
+  const deadlineGone = parsed && !dateUnknown ? passedDeadline(deadlineDay, today, deadlineFloor) : null;
   // Past for certain, as against past a date that is only the earliest the
   // window could have closed: the headline says "has closed" of the first only.
   const deadlineShut = deadlineGone !== null && !deadlineFloor;
@@ -831,6 +854,9 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
             <div style={{ fontSize: 12.5, fontWeight: 600, color: color.muted }}>
               {deadlineShut ? 'Its return window' : deadlineGone ? 'Earliest it could have closed' : 'Send it back by'}
             </div>
+            {dateUnknown ? (
+              <div style={{ fontSize: 16, fontWeight: 600, color: color.ink, marginTop: 4 }}>Add the day you bought it to see this</div>
+            ) : (
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 2 }}>
               <span className="k-display" style={{ fontFamily: font.figures, fontVariantNumeric: 'proportional-nums', fontSize: 28, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1.1, color: deadlineShut ? color.danger : deadlineGone ? color.ink : color.accentInk }}>
                 {deadlineShut ? 'has closed' : deadline}
@@ -841,6 +867,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
                 </span>
               )}
             </div>
+            )}
           </div>
           <div style={{ marginTop: 12 }}>
             <label htmlFor="add-item" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: color.bodyStrong, marginBottom: 6 }}>
@@ -938,7 +965,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
               <label htmlFor="add-bought" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>
                 {typedIn || correcting
                   ? 'Bought on'
-                  : `Bought on — ${asScanned ? 'not on the photo' : 'the email didn’t say'}`}
+                  : `Bought on — ${asScanned ? 'not on the photo' : 'the email didn’t say'}${askDate ? ', so add it here' : ''}`}
               </label>
               <input
                 id="add-bought"
@@ -947,7 +974,11 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
                 max={toISODate(today)}
                 aria-invalid={!!boughtError}
                 aria-describedby="add-bought-note"
-                onChange={(e) => setBoughtOn(e.target.value)}
+                required={askDate}
+                onChange={(e) => {
+                  setBoughtOn(e.target.value);
+                  setDateTouched(true);
+                }}
                 style={{
                   width: '100%', boxSizing: 'border-box', padding: '11px 13px', borderRadius: radius.control,
                   border: `1px solid ${boughtError ? color.danger : color.border}`, background: color.surface,
@@ -962,6 +993,8 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
                 <div id="add-bought-note" style={{ fontSize: 12.5, color: color.muted, marginTop: 5 }}>
                   {typedIn || correcting
                     ? 'Every deadline counts from this day.'
+                    : askDate
+                      ? undatedNote(parsed.emailSentOn, waitingSince ?? null, today)
                     : parsed.emailSentOn !== null
                       ? 'Set to the day the email was sent. Every deadline counts from this day, so change it if you bought it earlier.'
                       : 'Set to today as a guess. Every deadline counts from this day, so change it if you bought it earlier.'}
@@ -1064,7 +1097,7 @@ export function Add({ today, sharedText, sharedFile, quotaFull, trackedTotal, up
           ) : (
             <Row label="Return window" value={`${effectiveWindow} days`} mono={false} />
           )}
-          <Row label="Deadline" value={deadline} mono accent={!deadlineGone} />
+          <Row label="Deadline" value={dateUnknown ? 'Needs the purchase date' : deadline} mono={!dateUnknown} accent={!deadlineGone && !dateUnknown} />
           {deadlineGone && (
             <div data-deadline-gone style={{ fontSize: 12.5, fontWeight: 600, color: color.danger, marginTop: 4, textAlign: 'right' }}>
               {deadlineGone}
