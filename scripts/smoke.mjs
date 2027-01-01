@@ -11,6 +11,7 @@
  * party, and that nothing throws on the way through.
  */
 import { UK_TIME_ZONE } from './uk-clock.mjs';
+import { compareCover, compareDays, seen } from './seen-date.mjs';
 import { chromium } from 'playwright';
 import { reportOnCrash, sayCrash } from './crash-report.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -556,7 +557,7 @@ for (const cancel of [false, true]) {
   bought.setDate(1);
   bought.setMonth(bought.getMonth() - 13);
   const boughtOn = `${bought.getFullYear()}-${String(bought.getMonth() + 1).padStart(2, '0')}-01`;
-  const coverYear = bought.getFullYear() + 2;
+  const coverEnds = new Date(bought.getFullYear() + 2, bought.getMonth(), 1);
   const shutStores = await bp.evaluate((boughtOn) => {
     const s = JSON.parse(localStorage.getItem('kept.v1'));
     s.onboardingSeen = true;
@@ -601,10 +602,16 @@ for (const cancel of [false, true]) {
       return [...(h?.nextElementSibling?.querySelectorAll('li') ?? [])].map((li) => `${li.querySelector('button')?.getAttribute('aria-label') ?? ''} | ${li.textContent}`);
     });
     const rowFor = (store) => (rows.find((t) => t.split(' | ')[0].includes(`, ${store}, `)) ?? '').split(' | ')[1] ?? '';
+    const currysRow = await seen(bp, () => {
+      const h = [...document.querySelectorAll('h2')].find((x) => x.textContent.includes('Keeping'));
+      const from = [...(h?.nextElementSibling?.querySelectorAll('li') ?? [])].find((li) => (li.querySelector('button')?.getAttribute('aria-label') ?? '').includes(', Currys, '));
+      return { value: from?.textContent ?? '', from };
+    });
+    const cover = compareCover(currysRow, coverEnds, '£89.00');
     results['a kept row says how long its guarantee runs'] =
       /cover ended/.test(rowFor('Argos')) && !/covered until/.test(rowFor('Argos')) &&
-      new RegExp(`covered until \\d+ \\w+ ${coverYear}`).test(rowFor('Currys'));
-    if (!results['a kept row says how long its guarantee runs']) problems.push(`kept cover: ${JSON.stringify(rows)}`);
+      cover === 'same';
+    if (!results['a kept row says how long its guarantee runs']) problems.push(`kept cover ${cover}: ${JSON.stringify({ rows, currysRow })}`);
 
     // Its own screen, while kept: no countdown, no "RETURN BY".
     await bp.getByRole('button', { name: new RegExp(`, ${shutStores[0]}, .*keeping it$`) }).click();
@@ -3146,9 +3153,9 @@ await page.waitForTimeout(300);
 // Zara counts from dispatch. The detail screen and the edit screen must name
 // the same date — they disagreed by two days, because the preview counted
 // from the purchase date and the receipt counted from dispatch.
-const detailDeadline = await page.evaluate(() => {
+const detailDeadline = await seen(page, () => {
   const label = [...document.querySelectorAll('div')].find((d) => d.textContent.trim() === 'Return by');
-  return label?.nextElementSibling?.textContent?.trim() ?? null;
+  return { value: label?.nextElementSibling?.textContent?.trim() ?? null, from: label?.nextElementSibling };
 });
 
 /*
@@ -3199,9 +3206,16 @@ results['the legal rights section opens and closes, and says which'] =
 await page.getByRole('button', { name: 'Edit', exact: true }).click();
 await page.waitForTimeout(300);
 results['the tab bar lights Receipts while a receipt is edited'] = (await litTabs(page)) === 'Receipts';
-const editDeadline = (await page.locator('#e-window-hint').textContent()) ?? '';
-results['both screens name the same deadline for a dispatch-clocked receipt'] =
-  !!detailDeadline && editDeadline.includes(detailDeadline);
+const editDeadline = await seen(page, () => {
+  const from = document.querySelector('#e-window-hint');
+  return { value: from?.textContent ?? '', from };
+});
+// The same day, not the same spelling. Early in January the detail screen says
+// "18 Jan 2027", because it shows the December purchase beside it, and the edit
+// screen says "18 Jan". See seen-date.mjs for what a missing year means.
+const deadlines = compareDays(detailDeadline, { ...editDeadline, value: editDeadline.value.match(/Deadline: (.+)$/)?.[1] });
+results['both screens name the same deadline for a dispatch-clocked receipt'] = deadlines === 'same';
+if (deadlines !== 'same') problems.push(`two deadlines ${deadlines}: ${JSON.stringify({ detailDeadline, editDeadline })}`);
 await page.fill('#e-item', '');
 await page.getByRole('button', { name: 'Save', exact: true }).click();
 await page.waitForTimeout(300);

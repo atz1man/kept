@@ -47,7 +47,9 @@ describe('what gets lodged with the system', () => {
   });
 
   it('never schedules anything already past', () => {
-    const old = receipt({ purchasedOn: iso(addDays(TODAY, -400)), windowDays: 14 });
+    // From the real clock, not TODAY: TODAY is next June, so 400 days before
+    // it is still ahead every January to April, and this failed each New Year.
+    const old = receipt({ purchasedOn: iso(addDays(new Date(), -400)), windowDays: 14 });
     expect(plan([old])).toEqual([]);
   });
 
@@ -129,13 +131,20 @@ describe('when an alert is lodged for, and what it says', () => {
      * days — a lock screen saying "6 days left" on the morning it means seven.
      *
      * The fixture above sits in June, where every day is 24 hours and rounding
-     * and truncation agree. Sunday 14 March 2027 is the US spring-forward, and
-     * the suite runs in that zone precisely so this is reachable.
+     * and truncation agree. The second Sunday in March is the US spring-forward,
+     * and the suite runs in that zone precisely so this is reachable. Next
+     * year's, not a fixed one: nothing past is scheduled, so a fixed year
+     * stopped working once its March had gone.
      */
-    const bought = toISODate(new Date(2027, 1, 18));
-    const spanning = receipt({ purchasedOn: bought, windowDays: 30 });
-    const week = planAlerts([spanning], new Date(2027, 2, 1), 7, new Set()).find((a) => a.rung === 'week');
-    expect(week!.at.toDateString()).toBe('Sat Mar 13 2027');
+    const year = new Date().getFullYear() + 1;
+    const eighth = new Date(year, 2, 8);
+    const forward = addDays(eighth, (7 - eighth.getDay()) % 7);
+    const dayBefore = addDays(forward, -1);
+    // The crossing is real: that Sunday is 23 hours long.
+    expect(addDays(forward, 1).getTime() - forward.getTime()).toBe(23 * 3_600_000);
+    const spanning = receipt({ purchasedOn: iso(addDays(dayBefore, 7 - 30)), windowDays: 30 });
+    const week = planAlerts([spanning], new Date(year, 2, 1), 7, new Set()).find((a) => a.rung === 'week');
+    expect(week!.at.toDateString()).toBe(dayBefore.toDateString());
     expect(week!.body).toContain('7 days left');
   });
 });
