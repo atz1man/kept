@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COOLING_OFF_DAYS, REJECT_DAYS, RETURN_AFTER_CANCEL_DAYS } from '../src/lib/legal';
 import { WARRANTY_NOTICE_DAYS } from '../src/lib/alerts';
-import { STORE_COUNT, STORE_POLICIES, TABLE_CHECKED_ON } from '../src/lib/stores';
+import { CHECKED_ON, STORE_POLICIES, TABLE_CHECKED_ON } from '../src/lib/stores';
 import { FREE_TIER_LIMIT } from '../src/lib/quota';
 import { PLAN_ORDER, PLAN_PRODUCTS } from '../src/lib/app-store';
 import { FAMILY_SIZE, PLAN_PRICES, TERMS_OF_USE_URL } from '../src/lib/pricing';
@@ -11,6 +11,9 @@ import { feedOrigin, feedRefreshes } from '../src/lib/feed-origin';
 import { loadEnv } from 'vite';
 import { addSubtitle } from '../src/lib/receipt-scan';
 import { COMPANY } from '../src/lib/brand';
+
+/** The shops whose window was read off their own page: the listing claims these, not the whole table. */
+const CHECKED_SHOPS = STORE_POLICIES.filter((p) => CHECKED_ON[p.name]).length;
 
 /**
  * The App Store listing, held to the app it describes.
@@ -65,7 +68,7 @@ describe('what the listing claims', () => {
      */
     const known = new Set([REJECT_DAYS, COOLING_OFF_DAYS, RETURN_AFTER_CANCEL_DAYS, 30]);
     const strays = figures(listing.description)
-      .filter((f) => (f.unit === 'UK' ? f.n !== STORE_COUNT : !known.has(f.n)));
+      .filter((f) => (f.unit === 'UK' ? f.n !== CHECKED_SHOPS : !known.has(f.n)));
     expect(strays).toEqual([]);
   });
 
@@ -78,15 +81,15 @@ describe('what the listing claims', () => {
     expect(WARRANTY_NOTICE_DAYS).toBeLessThanOrEqual(31);
   });
 
-  it('counts the shops the table actually has', () => {
-    expect(listing.description).toContain(`${STORE_COUNT} UK retailers`);
+  it('counts only the shops whose window has been checked', () => {
+    expect(listing.description).toContain(`${CHECKED_SHOPS} UK retailers`);
   });
 
   it('does not call the windows verified until someone has verified them', () => {
     // The Settings screen was cured of "20 verified today" for the same reason.
     if (TABLE_CHECKED_ON === null) {
       for (const text of [listing.name, listing.subtitle, listing.promotionalText, listing.description]) {
-        expect(text).not.toMatch(/verif|accurate|up.to.date|always right/i);
+        expect(text).not.toMatch(/verif|accurate|up.to.date|always right|real (return )?window/i);
       }
     }
   });

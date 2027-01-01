@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error - a small JS script, run as `npm run store:frames`
 import { CAPTIONS, SIZE } from '../scripts/store-frames.mjs';
-import { STORE_COUNT } from '../src/lib/stores';
+import { CHECKED_ON, STORE_POLICIES } from '../src/lib/stores';
 import { COOLING_OFF_DAYS, REJECT_DAYS, firstToClose, firstToCloseLine } from '../src/lib/legal';
 import { addSubtitle } from '../src/lib/receipt-scan';
 import type { Receipt } from '../src/lib/types';
@@ -58,10 +58,13 @@ describe('the frames', () => {
 });
 
 describe('what the captions claim', () => {
-  it('counts the shops the table actually has', () => {
-    expect(caption('01-deadlines')).toContain(`${STORE_COUNT} UK retailers`);
+  it('counts only the shops whose window has been checked, not the whole table', () => {
+    // Currys, Zara and Amazon are in the table and nobody has read a window
+    // off their own pages; a picture of the count must not claim them.
+    const checked = STORE_POLICIES.filter((p) => CHECKED_ON[p.name]).length;
+    expect(caption('01-deadlines')).toContain(`${checked} UK retailers`);
     const counts = [...all.matchAll(/\b(\d+)\s+UK\b/g)].map((m) => Number(m[1]));
-    expect(counts).toEqual([STORE_COUNT]);
+    expect(counts).toEqual([checked]);
   });
 
   it('states the two legal periods the app counts, and no other', () => {
