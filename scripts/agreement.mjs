@@ -16,6 +16,7 @@
  * this file's business.
  */
 import './uk-clock.mjs';
+import { compareDays, seen } from './seen-date.mjs';
 import { chromium } from 'playwright';
 import { reportOnCrash, sayCrash } from './crash-report.mjs';
 import { readFileSync } from 'node:fs';
@@ -56,6 +57,12 @@ const agree = (what, ...values) => {
 };
 
 const money = (s) => ((s ?? '').match(/£[\d,]+\.\d{2}/) ?? [null])[0];
+// The day a date names, not how it is spelled: see seen-date.mjs. A date read
+// on a screen whose year cannot be proven is reported, never passed.
+const agreeDay = (what, a, b) => {
+  const verdict = compareDays(a, b);
+  if (verdict !== 'same') disagreements.push({ what, saw: [a, b].map((s) => `${s.value}${s.why ? ` (unsure: ${s.why})` : ''}`) });
+};
 const digits = (s) => ((s ?? '').match(/-?\d+/) ?? [null])[0];
 
 await page.goto(`${ORIGIN}/app/`, { waitUntil: 'networkidle' });
@@ -70,25 +77,26 @@ await page.waitForTimeout(500);
  * were all its own: "£89.00" immediately followed by "2 days" reads as
  * "89.002 days", and a greedy \d+ happily takes "002".
  */
-const readHero = () => page.evaluate(() => {
+const readHero = () => seen(page, () => {
   const label = [...document.querySelectorAll('span')].find((s) => s.textContent.trim() === 'Next to close');
   const card = label?.closest('button');
-  if (!card) return null;
+  if (!card) return { value: null };
   const spans = [...card.querySelectorAll('span')];
   const count = spans.find((s) => /^[\d]+$|^Today$|^Gone$/.test(s.textContent.trim()));
   const line = [...card.querySelectorAll('div')].find((d) => /goes back by/.test(d.textContent));
   // The two totals live in the balance at the top of the screen, not on this
   // card; each is its own named element, so nothing runs into it.
   const figure = (name) => document.querySelector(`[data-balance="${name}"]`)?.textContent ?? null;
-  return {
+  const value = {
     days: count?.textContent.trim() ?? null,
     // The tail of its own element, so nothing downstream can run into it.
     deadline: (line?.textContent.match(/goes back by (.+)$/) ?? [])[1]?.trim() ?? null,
     returnable: figure('returnable'),
     keptBack: figure('kept-back'),
   };
+  return { value, from: line };
 });
-const hero = await readHero();
+const { value: hero, ...heroDay } = await readHero();
 
 // Rows carry a structured accessible name — "Shop, item, £amount, urgency" —
 // which is the one place their facts are already separated for us.
@@ -102,18 +110,19 @@ const firstRow = rows[0];
 
 await page.locator('li button').first().click();
 await page.waitForTimeout(400);
-const detail = await page.evaluate(() => {
+const { value: detail, ...detailDay } = await seen(page, () => {
   const svg = document.querySelector('svg[viewBox="0 0 92 92"]');
   const face = svg?.nextElementSibling;
   const label = [...document.querySelectorAll('div')].find((d) => d.textContent.trim() === 'Return by');
-  return {
+  const value = {
     days: face?.firstElementChild?.textContent?.trim() ?? null,
     returnBy: label?.nextElementSibling?.textContent?.trim() ?? null,
   };
+  return { value, from: label?.nextElementSibling };
 });
 
 agree('days left, on the hero / the row / the countdown ring', hero.days, digits(firstRow.urgency), detail.days);
-agree('the deadline date, on the hero and the receipt', hero.deadline, detail.returnBy);
+agreeDay('the deadline date, on the hero and the receipt', { ...heroDay, value: hero.deadline }, { ...detailDay, value: detail.returnBy });
 
 await page.getByRole('button', { name: 'Back', exact: true }).click();
 await page.waitForTimeout(400);
@@ -128,17 +137,20 @@ await page.waitForTimeout(400);
 for (const shop of [/Wool-blend.*?, Zara, /, /JBL.*?, Currys, /]) {
   await page.getByRole('button', { name: shop }).click();
   await page.waitForTimeout(400);
-  const returnBy = await page.evaluate(() => {
+  const returnBy = await seen(page, () => {
     const label = [...document.querySelectorAll('div')].find((d) => d.textContent.trim() === 'Return by');
-    return label?.nextElementSibling?.textContent?.trim() ?? null;
+    return { value: label?.nextElementSibling?.textContent?.trim() ?? null, from: label?.nextElementSibling };
   });
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.waitForTimeout(400);
-  const hint = (await page.locator('#e-window-hint').textContent()) ?? '';
-  agree(
+  const hint = await seen(page, () => {
+    const from = document.querySelector('#e-window-hint');
+    return { value: from?.textContent ?? '', from };
+  });
+  agreeDay(
     `the deadline date, on the receipt and in its edit form (${String(shop)})`,
     returnBy,
-    (hint.match(/Deadline: (.+)$/) ?? [])[1],
+    { ...hint, value: (hint.value.match(/Deadline: (.+)$/) ?? [])[1] },
   );
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.waitForTimeout(300);
@@ -167,7 +179,7 @@ if ((await page.getByRole('button', { name: /, returned$/ }).count()) === 0) {
   await page.waitForTimeout(400);
 }
 // The totals as they stand now, with the refund in them.
-const heroNow = await readHero();
+const { value: heroNow } = await readHero();
 // Every row, not the latest few: a settled section holds the rest behind
 // "Show all", and the totals above count them whether or not they are shown.
 for (const more of await page.getByRole('button', { name: /^Show all \d+$/ }).all()) await more.click();
