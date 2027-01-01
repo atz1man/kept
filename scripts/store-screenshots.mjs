@@ -20,14 +20,17 @@
  * the final set is worth retaking in the Simulator once the app builds there
  * (`xcrun simctl io booted screenshot`), and these are the storyboard for it.
  *
- * The sample receipts are shown with their "sample" labels removed. That is
- * the only thing altered: the receipts, dates, windows and rights on screen
- * are the app's own seed, computed by the app.
+ * The receipts are not the app's first-run samples but scripts/store-samples.mjs,
+ * which holds only shops whose window has been read off their own page. The
+ * terms come from the app's shop table, and every deadline and right on screen
+ * is computed by the app.
  */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { runnerImport } from 'vite';
 import { answeringBridge } from './answering-bridge.mjs';
+import { pictureReceipts, uncheckedOnScreen } from './store-samples.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const VITE_BIN = `${ROOT}node_modules/vite/bin/vite.js`;
@@ -43,6 +46,7 @@ if (!existsSync(`${ROOT}dist-ios/index.html`)) {
   process.exit(1);
 }
 mkdirSync(OUT, { recursive: true });
+const { module: table } = await runnerImport(`${ROOT}src/lib/stores.ts`, { configFile: false, logLevel: 'error' });
 
 const server = spawn(
   process.execPath,
@@ -91,16 +95,36 @@ if (!native) {
   await browser.close();
   process.exit(1);
 }
-await page.evaluate(() => {
+// en-CA writes a date the ISO way round.
+const isoDaysAgo = (n) => new Date(Date.now() - n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+await page.evaluate((receipts) => {
   const s = JSON.parse(localStorage.getItem('kept.v1'));
-  for (const r of s.receipts) delete r.demo;
-  localStorage.setItem('kept.v1', JSON.stringify(s));
-});
+  localStorage.setItem('kept.v1', JSON.stringify({ ...s, receipts }));
+}, pictureReceipts(table, isoDaysAgo));
 await page.reload({ waitUntil: 'networkidle' });
 await settle(4500);
 
+/*
+ * A purchase a few days old, whenever this is run. The two receipts typed here
+ * once carried September dates, and by December the shots selling the reader
+ * said "has closed" in red under their own headline.
+ */
+const daysAgo = (n, options) => new Date(Date.now() - n * 86_400_000).toLocaleDateString('en-GB', { timeZone: 'Europe/London', ...options });
+const fitToShow = async (p, what) => {
+  const text = await p.evaluate(() => document.body.innerText);
+  const gone = /has closed|has passed|window closed/i.test(text);
+  const unchecked = uncheckedOnScreen(table, text);
+  if (!gone && !unchecked.length) return;
+  if (gone) console.error(`✗ the ${what} shows a deadline that has gone — not a picture that sells a deadline tracker`);
+  if (unchecked.length) console.error(`✗ the ${what} names ${unchecked.join(', ')}, whose window nobody has checked`);
+  await browser.close();
+  stop();
+  process.exit(1);
+};
+
 const shots = [];
 const shoot = async (name) => {
+  await fitToShow(page, name);
   const path = `${OUT}/${String(shots.length + 1).padStart(2, '0')}-${name}.png`;
   await page.screenshot({ path });
   shots.push(path);
@@ -108,7 +132,7 @@ const shoot = async (name) => {
 
 await shoot('deadlines');
 
-await page.getByRole('button', { name: /Wool-blend.*?, Zara, / }).click();
+await page.getByRole('button', { name: /Wool-blend.*?, ASOS, / }).click();
 await settle();
 await shoot('shop-clock-and-your-rights');
 await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -116,12 +140,12 @@ await settle();
 
 await page.getByRole('button', { name: 'Add a receipt' }).click();
 await settle();
-await page.fill('#paste', 'Your Argos order is confirmed\nOrder placed 22 Sep 2026\nTotal £59.99');
+await page.fill('#paste', `Your Argos order is confirmed\nOrder placed ${daysAgo(3, { day: 'numeric', month: 'long', year: 'numeric' })}\nTotal £59.99`);
 await page.getByRole('button', { name: 'Read it' }).click();
 await settle();
 // kept reads the shop, total and date; what the thing IS, the person types.
 // Shown filled in, because that is the moment before Save.
-await page.fill('#add-item', 'Kenwood hand mixer');
+await page.fill('#add-item', 'Hand mixer');
 await settle(300);
 await shoot('paste-an-order-email');
 
@@ -139,10 +163,10 @@ await shoot('paste-an-order-email');
   await slip.setContent(`<body style="margin:0;background:#fff">
     <div id="r" style="width:360px;padding:28px 24px;font:22px/1.5 'DejaVu Sans Mono',monospace;color:#111;background:#fff">
       <div style="text-align:center;font-weight:bold;font-size:30px">ARGOS</div>
-      <div>KENWOOD MIXER&nbsp;&nbsp;&nbsp;199.99</div>
+      <div>STAND MIXER&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;199.99</div>
       <div>TOTAL&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;199.99</div>
       <div>VISA&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;199.99</div>
-      <div>26/09/2026 14:32</div>
+      <div>${daysAgo(2, { day: '2-digit', month: '2-digit', year: 'numeric' })} 14:32</div>
     </div></body>`);
   const photo = (await slip.locator('#r').screenshot({ type: 'png' })).toString('base64');
   await slip.close();
@@ -181,6 +205,7 @@ await shoot('paste-an-order-email');
     process.exit(1);
   }
   await sp.waitForTimeout(400);
+  await fitToShow(sp, 'scanned receipt');
   const path = `${OUT}/${String(shots.length + 1).padStart(2, '0')}-scan-a-till-receipt.png`;
   await sp.screenshot({ path });
   shots.push(path);
