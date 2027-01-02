@@ -85,12 +85,30 @@ export async function checkInbox(browser, origin, failures, { axe, picture = asy
     await p.getByRole('button', { name: /^Show 2 that/ }).click();
     expect(/receipt you’ve saved/.test(await p.locator('[data-waiting-orders]').innerText()), 'the saved order’s next email is not recognised', '');
 
-    // Removing: focus is not dropped, and it is off the phone.
+    // Removing: focus is not dropped, Undo brings them back, and until the
+    // offer has gone they are still on the phone.
     await p.getByRole('button', { name: 'Remove these 2' }).click();
-    await p.waitForFunction(() => window.__keptInbox().length === 1);
+    await p.getByText('Removed 2 from your list').waitFor();
     expect((await p.evaluate(() => document.activeElement?.id)) === 'waiting-title', 'removing lost the keyboard’s place', await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
+    expect((await ids(p)).length === 3, 'removing deleted from the phone while Undo was on offer', await ids(p));
+    await picture(p, 'removed');
+    await p.getByRole('button', { name: 'Undo', exact: true }).click();
+    await p.getByRole('button', { name: /^(Show|Hide) 2 that/ }).waitFor();
+    expect((await ids(p)).join() === '2-b,3-c,4-d', 'Undo did not bring back what was removed', await ids(p));
+    // The phone refuses one: it is back on the list, and that is said.
+    await p.evaluate(() => { window.__stuck = ['2-b']; });
+    await p.getByRole('button', { name: 'Remove these 2' }).click();
+    await p.getByRole('button', { name: 'Receipts', exact: true }).click();
+    await p.getByRole('alert').filter({ hasText: 'wouldn’t delete one of these' }).waitFor();
+    await p.getByRole('button', { name: /^(Show|Hide) 1 that/ }).waitFor();
+    expect((await ids(p)).join() === '2-b,3-c', 'the phone kept the wrong ones', await ids(p));
+    await picture(p, 'refused');
+    await p.evaluate(() => { window.__stuck = []; });
     await p.getByRole('button', { name: /^Remove Boots/ }).click();
-    await p.waitForFunction(() => window.__keptInbox().length === 0);
+    await p.getByRole('button', { name: /^Remove ASOS/ }).click();
+    await p.getByText('Removed 2 from your list').waitFor();
+    // Left alone, the offer goes and the phone lets go of them: 8 seconds.
+    await p.waitForFunction(() => window.__keptInbox().length === 0, null, { timeout: 15000 });
     expect((await p.locator('[data-waiting-orders]').count()) === 0, 'the list stays when nothing is waiting', '');
     await c.close();
   };
@@ -148,5 +166,20 @@ export async function checkInbox(browser, origin, failures, { axe, picture = asy
     await c.close();
   };
 
-  await Promise.all([automation, shared, small, undated].map((f) => f().catch((e) => say(`${f.name} stopped`, e.message))));
+  const unread = async () => {
+    // One the phone could not hand over is never swept up with the rest.
+    const { c, p } = await open([mail('1-j', 'In order to join the call, press 1'), mail('2-k', 'In order to leave, press 2'), mail('3-l', ' ')]);
+    await skip(p);
+    await p.getByRole('button', { name: /^Show 3 that/ }).click();
+    await p.getByText('Quids In couldn’t read it').waitFor();
+    await p.getByRole('button', { name: 'Remove these 2' }).click();
+    await p.getByText('Removed 2 from your list').waitFor();
+    expect((await listed(p)).join() === '3-l', 'one that could not be read went with the rest', await listed(p));
+    // Closed with Undo still on offer: nothing was lost.
+    await p.reload({ waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: /^Show 3 that/ }).waitFor();
+    await c.close();
+  };
+
+  await Promise.all([automation, shared, small, undated, unread].map((f) => f().catch((e) => say(`${f.name} stopped`, e.message))));
 }

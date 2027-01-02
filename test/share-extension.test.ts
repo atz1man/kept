@@ -90,8 +90,21 @@ describe('both halves agree', () => {
 
   it('deletes only when told to: listing and reading leave the order where it is', () => {
     const method = (n: string) => new RegExp(`@objc func ${n}\\([\\s\\S]*?\\n    \\}`).exec(plugin)![0];
-    expect(method('remove')).toContain('removeItem');
-    for (const n of ['list', 'read']) expect(method(n), n).not.toContain('removeItem');
+    // One delete in the whole plugin, in `gone`, and only `remove` calls it.
+    expect(plugin.match(/removeItem\(/g)).toHaveLength(1);
+    expect(/private func gone\([\s\S]*?\n    \}/.exec(plugin)![0]).toContain('removeItem(');
+    expect(method('remove').match(/gone\(/g)).toHaveLength(2);
+    expect(plugin.match(/(?<!func )gone\(/g)).toHaveLength(2);
+    for (const n of ['list', 'read']) expect(method(n), n).not.toMatch(/removeItem|gone\(/);
+  });
+
+  it('keeps the note of an order whose bytes would not go, and says so', () => {
+    const remove = /@objc func remove\([\s\S]*?\n    \}/.exec(plugin)![0];
+    expect(remove).toMatch(/gone\(id, ShareInboxPlugin\.dataExtension\) && gone\(id, ShareInboxPlugin\.noteExtension\)/);
+    expect(remove).toContain('call.resolve(["failed": failed])');
+  });
+
+  it('and the app’s calls are the ones the plugin lists', () => {
     // The app's calls and the plugin's list of them.
     for (const n of ['list', 'read', 'remove']) expect(plugin).toContain(`CAPPluginMethod(name: "${n}"`);
   });

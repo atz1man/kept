@@ -459,7 +459,7 @@ export function App() {
           policyAlert={policyAlert}
           changedIds={changedIds}
           onOpen={(id) => dispatch({ type: 'open', id })}
-          undoShowing={!!(state.justReturned || state.justSent || state.justAdded || state.justKept || state.justDeleted || state.justUnswapped || state.justSwapped)}
+          undoShowing={!!(state.justRemoved || state.justReturned || state.justSent || state.justAdded || state.justKept || state.justDeleted || state.justUnswapped || state.justSwapped)}
           onSwipe={(id) => {
             // The same next step the receipt's own screen leads with: an
             // online order goes back in the post, and the money follows later.
@@ -489,6 +489,7 @@ export function App() {
                 <WaitingOrders
                   waiting={state.waiting}
                   receipts={state.receipts}
+                  notRemoved={state.notRemoved}
                   onOpen={(w) => void openWaitingOrder(w, dispatch)}
                   onRemove={(ids) => dispatch({ type: 'remove-waiting', ids })}
                 />
@@ -690,6 +691,15 @@ export function App() {
           key={`unswapped:${state.justUnswapped.id}`}
           label={`Marked ${state.receipts.find((r) => r.id === state.justUnswapped?.id)?.item ?? 'it'} not swapped`}
           onUndo={() => dispatch({ type: 'undo-unswap' })}
+          onDismiss={() => dispatch({ type: 'dismiss-undo' })}
+        />
+      )}
+
+      {state.justRemoved && (
+        <UndoBar
+          key={state.justRemoved.map((w) => w.id).join()}
+          label={state.justRemoved.length === 1 ? 'Removed from your list' : `Removed ${state.justRemoved.length} from your list`}
+          onUndo={() => dispatch({ type: 'undo-remove-waiting' })}
           onDismiss={() => dispatch({ type: 'dismiss-undo' })}
         />
       )}

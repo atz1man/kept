@@ -132,7 +132,12 @@ export async function answeringBridge(ctx, { shot = '', disk = {}, slowMirrorMs 
           const it = held().find((i) => i.id === id);
           return { base64: it ? btoa(String.fromCharCode(...new TextEncoder().encode(it.text))) : null };
         },
-        remove: async ({ ids }) => hold(held().filter((i) => !ids.includes(i.id))),
+        // `__stuck`: ids the phone will not delete, and says so.
+        remove: async ({ ids }) => {
+          const failed = ids.filter((id) => (w.__stuck ?? []).includes(id));
+          hold(held().filter((i) => !ids.includes(i.id) || failed.includes(i.id)));
+          return { failed };
+        },
       };
       w.Capacitor.PluginHeaders.push({ name: 'ShareInbox', methods: ['list', 'read', 'remove'].map((name) => ({ name, rtype: 'promise' })) });
     }

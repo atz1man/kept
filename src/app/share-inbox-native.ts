@@ -17,7 +17,8 @@ export type InboxEntry = Omit<WaitingOrder, 'read'>;
 interface ShareInboxPlugin {
   list(options: { notify: boolean }): Promise<{ items: { id: string; name: string; mime: string; from: string; at: string }[]; open?: string | null }>;
   read(options: { id: string }): Promise<{ base64: string | null }>;
-  remove(options: { ids: string[] }): Promise<void>;
+  /** `failed`: the ones still on the phone afterwards. */
+  remove(options: { ids: string[] }): Promise<{ failed?: string[] } | void>;
 }
 
 const ShareInbox = registerPlugin<ShareInboxPlugin>('ShareInbox');
@@ -72,7 +73,9 @@ export async function readAllWaiting(entries: readonly InboxEntry[], today: Date
   const out: WaitingOrder[] = [];
   for (const entry of entries) {
     const read = known.get(entry.id) ?? (await summarise(entry, today));
-    known.set(entry.id, read);
+    // A read that failed once is asked again next time: kept, a good order sat
+    // under "couldn’t read it" until the app was closed, one tap from deletion.
+    if (read.kind !== 'unreadable') known.set(entry.id, read);
     out.push({ ...entry, read });
   }
   return out;
@@ -80,15 +83,19 @@ export async function readAllWaiting(entries: readonly InboxEntry[], today: Date
 
 const removed = new Set<string>();
 
-/** Take these off the phone. Asked again for the same ones, it does nothing. */
-export async function removeWaiting(ids: readonly string[]): Promise<void> {
+/** Take these off the phone. Answers with any it still holds; asked again for ones that went, it does nothing. */
+export async function removeWaiting(ids: readonly string[]): Promise<string[]> {
   const owed = ids.filter((id) => !removed.has(id));
-  if (!isNative() || owed.length === 0) return;
+  if (!isNative() || owed.length === 0) return [];
   owed.forEach((id) => removed.add(id));
   try {
-    await ShareInbox.remove({ ids: owed });
+    const failed = (await ShareInbox.remove({ ids: owed }))?.failed ?? [];
+    failed.forEach((id) => removed.delete(id));
+    if (failed.length) console.warn('waiting orders not removed', failed.length);
+    return failed;
   } catch (e) {
     owed.forEach((id) => removed.delete(id));
     console.warn('waiting orders not removed', e);
+    return owed;
   }
 }

@@ -64,6 +64,14 @@ describe('the list in two', () => {
     expect(why(out)).toEqual([['sent', 'no-total']]);
   });
 
+  it('with the shop unknown, takes two totals to be two orders', () => {
+    const list = [waiting('a', order({ orderRef: '100200' })), waiting('b', order({ store: null, amount: 9900, orderRef: '100200' })), waiting('c', order({ store: null, orderRef: '100200' }))];
+    const out = triage(list, []);
+    expect(out.orders.map((w) => w.id)).toEqual(['a', 'b']);
+    expect(why(out)).toEqual([['c', 'repeated']]);
+    expect(triage([list[1]], [receipt({ orderRef: '100200', amount: 3200 })]).aside).toEqual([]);
+  });
+
   it('never doubts what somebody shared by hand for want of a total', () => {
     const other: WaitingRead = { kind: 'other', why: 'no-total', line: '' };
     const out = triage([waiting('hand', other, { from: 'share' }), waiting('auto', other)], []);
@@ -131,6 +139,73 @@ describe('a waiting order stays until it is dealt with', () => {
     expect(reducer(saved, { type: 'waiting', orders: [waiting('a'), waiting('b')] }, today).waiting?.map((w) => w.id)).toEqual(['b']);
   });
 
+  describe('removed by hand', () => {
+    const list = app({ waiting: [waiting('a'), waiting('b'), waiting('c')] });
+    const ids = (s: AppState) => s.waiting?.map((w) => w.id);
+    const off = (s: AppState, ...gone: string[]) => reducer(s, { type: 'remove-waiting', ids: gone }, today);
+
+    it('is off the list but not yet off the phone, and Undo puts it back where it was', () => {
+      const gone = off(list, 'b');
+      expect(ids(gone)).toEqual(['a', 'c']);
+      expect(gone.spentWaiting ?? []).toEqual([]);
+      const back = reducer(gone, { type: 'undo-remove-waiting' }, today);
+      expect(ids(back)).toEqual(['a', 'b', 'c']);
+      expect(back.justRemoved).toBeNull();
+      expect(back.spentWaiting ?? []).toEqual([]);
+    });
+
+    it('several in a row are one Undo, so the first is not lost to the second', () => {
+      const back = reducer(off(off(list, 'a'), 'b'), { type: 'undo-remove-waiting' }, today);
+      expect(ids(back)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('comes off the phone once the offer has gone: timed out, left, or replaced', () => {
+      const gone = off(list, 'a', 'b');
+      const ends: AppState[] = [
+        reducer(gone, { type: 'dismiss-undo' }, today),
+        reducer(gone, { type: 'go', screen: 'home' }, today),
+        reducer(gone, { type: 'incoming', text: 'order c', waitingId: 'c' }, today),
+        reducer({ ...gone, receipts: [receipt()] }, { type: 'delete', id: 'r1' }, today),
+      ];
+      for (const end of ends) {
+        expect(end.justRemoved).toBeNull();
+        expect(end.spentWaiting).toEqual(['a', 'b']);
+      }
+    });
+
+    it('is not put back by the phone being asked again while Undo is on offer', () => {
+      const asked = reducer(off(list, 'a'), { type: 'waiting', orders: [waiting('a'), waiting('b'), waiting('d')] }, today);
+      expect(ids(asked)).toEqual(['b', 'd']);
+      expect(asked.justRemoved?.map((w) => w.id)).toEqual(['a']);
+    });
+
+    it('ends the offer that was there before, as every undo does', () => {
+      const gone = off({ ...list, justAdded: 'r1' } as AppState, 'a');
+      expect(gone.justAdded).toBeNull();
+      expect(gone.justRemoved).toHaveLength(1);
+    });
+
+    it('that the phone would not delete comes back, with how many', () => {
+      const asked = reducer(off(list, 'a', 'b'), { type: 'dismiss-undo' }, today);
+      const told = reducer(asked, { type: 'waiting-not-removed', ids: ['a'] }, today);
+      expect(told.notRemoved).toBe(1);
+      expect(told.spentWaiting).toEqual(['b']);
+      expect(ids(reducer(told, { type: 'waiting', orders: [waiting('a'), waiting('c')] }, today))).toEqual(['a', 'c']);
+      expect(off(told, 'c').notRemoved).toBeUndefined();
+    });
+
+    it('but one whose receipt was saved is not offered again as new', () => {
+      const saved = reducer(opened, { type: 'add', receipt: receipt(), fromWaiting: true }, today);
+      expect(reducer(saved, { type: 'waiting-not-removed', ids: ['a'] }, today)).toBe(saved);
+    });
+
+    it('goes on Erase everything even with Undo still on offer', () => {
+      const wiped = reducer(off(list, 'a'), { type: 'wipe' }, today);
+      expect([...wiped.spentWaiting!].sort()).toEqual(['a', 'b', 'c']);
+      expect(wiped.justRemoved).toBeNull();
+    });
+  });
+
   it('goes with everything else on Erase everything', () => {
     const wiped = reducer(opened, { type: 'wipe' }, today);
     expect(wiped.waiting).toEqual([]);
@@ -157,5 +232,32 @@ describe('taking them off the phone', () => {
     await removeWaiting(['a']);
     await removeWaiting(['a', 'b']);
     expect(remove.mock.calls.map((c) => c[0].ids)).toEqual([['a'], ['a'], ['b']]);
+  });
+
+  const native = async (plugin: object) => {
+    vi.resetModules();
+    vi.doMock('@capacitor/core', () => ({ registerPlugin: () => plugin }));
+    vi.doMock('../src/lib/mirror', () => ({ isNative: () => true }));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    return import('../src/app/share-inbox-native');
+  };
+
+  it('hears which ones the phone kept although it answered, and asks for those again', async () => {
+    const remove = vi.fn().mockResolvedValueOnce({ failed: ['b'] }).mockResolvedValue({ failed: [] });
+    const { removeWaiting } = await native({ remove });
+    expect(await removeWaiting(['a', 'b'])).toEqual(['b']);
+    expect(await removeWaiting(['a', 'b'])).toEqual([]);
+    expect(remove.mock.calls.map((c) => c[0].ids)).toEqual([['a', 'b'], ['b']]);
+  });
+
+  it('reads again one that could not be read, and not one that could', async () => {
+    const base64 = Buffer.from('Thanks for your ASOS order\nTotal £32.00').toString('base64');
+    const read = vi.fn().mockResolvedValueOnce({ base64: null }).mockResolvedValue({ base64 });
+    const { readAllWaiting } = await native({ read });
+    const entry = { id: 'a', name: 'order.txt', mime: 'text/plain', from: 'mail' as const, at: 1 };
+    expect((await readAllWaiting([entry], today))[0].read.kind).toBe('unreadable');
+    expect((await readAllWaiting([entry], today))[0].read.kind).toBe('order');
+    await readAllWaiting([entry], today);
+    expect(read).toHaveBeenCalledTimes(2);
   });
 });

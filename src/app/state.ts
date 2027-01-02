@@ -42,6 +42,17 @@ export interface AppState extends KeptState {
   openWaiting?: string | null;
   /** Waiting orders saved or removed: off the list at once, off the phone when the library is written. */
   spentWaiting?: string[];
+  /**
+   * Waiting orders just taken off the list by hand, while "Undo" is on offer.
+   * They are still on the phone: each may be the only copy of an order, so
+   * nothing is deleted until the offer has gone. If the app is closed first
+   * they are back on the list, which is the safe way for that to fail.
+   */
+  justRemoved?: WaitingOrder[] | null;
+  /** Of `spentWaiting`, the ones the person said to get rid of: told about if the phone will not. */
+  unwanted?: string[];
+  /** How many the phone would not delete, said on the waiting list until the next thing is done. */
+  notRemoved?: number;
   /** How a Siri or Shortcuts action asked Add to start — the paste box or the camera — until Add has. */
   intentStart?: 'paste' | 'scan';
   /** True in the landing page's demo, framed or not (see embed.ts): nothing is read or written to disk. */
@@ -157,6 +168,9 @@ export type Action =
   | { type: 'waiting'; orders: WaitingOrder[] }
   | { type: 'waiting-unreadable'; id: string }
   | { type: 'remove-waiting'; ids: string[] }
+  | { type: 'undo-remove-waiting' }
+  /** The phone still holds these: removing them failed. */
+  | { type: 'waiting-not-removed'; ids: string[] }
   | { type: 'intent-started' }
   | { type: 'open'; id: string }
   | { type: 'ob-next' }
@@ -247,13 +261,34 @@ function withoutWaiting(state: AppState, ids: readonly string[]): Pick<AppState,
   };
 }
 
+const everyWaiting = (state: AppState) => [...(state.waiting ?? []), ...(state.justRemoved ?? [])].map((w) => w.id);
+
+/** The undo has gone: what was removed by hand may now come off the phone. */
+function commitRemoved(state: AppState): AppState {
+  const ids = state.justRemoved?.map((w) => w.id);
+  if (!ids) return state;
+  return { ...state, ...withoutWaiting(state, ids), unwanted: [...(state.unwanted ?? []), ...ids], justRemoved: null };
+}
+
 /** Open a waiting order on the Add screen. It stays waiting until it is saved. */
 export async function openWaitingOrder(entry: InboxEntry, dispatch: (a: Action) => void): Promise<void> {
   const incoming = await readInbox(entry);
   dispatch(incoming ? { type: 'incoming', ...incoming, waitingId: entry.id } : { type: 'waiting-unreadable', id: entry.id });
 }
 
+/**
+ * One undo is on offer at a time, and leaving the screen ends it. Every other
+ * undo is cleared by the action that replaces it; this one also has files to
+ * let go of, so it is settled in one place rather than in each of those.
+ */
 export function reducer(state: AppState, action: Action, today: Date): AppState {
+  const next = reduce(state, action, today);
+  if (!next.justRemoved || next.justRemoved !== state.justRemoved) return next;
+  const another = next.justDeleted || next.justKept || next.justAdded || next.justReturned || next.justSent || next.justUnswapped || next.justSwapped;
+  return another || action.type === 'go' || next.screen !== state.screen ? commitRemoved(next) : next;
+}
+
+function reduce(state: AppState, action: Action, today: Date): AppState {
   switch (action.type) {
     case 'incoming':
       // Shared in from another app while Quids In was closed or behind it:
@@ -270,13 +305,37 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
       };
     case 'waiting': {
       // One saved or removed while the phone was being asked is not put back.
-      const spent = new Set(state.spentWaiting);
+      const spent = new Set([...(state.spentWaiting ?? []), ...(state.justRemoved ?? []).map((w) => w.id)]);
       return { ...state, waiting: action.orders.filter((w) => !spent.has(w.id)) };
     }
     case 'waiting-unreadable':
       return { ...state, waiting: state.waiting?.map((w) => (w.id === action.id ? { ...w, read: { kind: 'unreadable' } } : w)) };
     case 'remove-waiting':
-      return { ...state, ...withoutWaiting(state, action.ids) };
+      {
+        // Several removed one after another are one undo, not the last of them.
+        const going = (state.waiting ?? []).filter((w) => action.ids.includes(w.id));
+        if (going.length === 0) return state;
+        const held = state.justRemoved ?? [];
+        const rest = held.length ? state : reduce(state, { type: 'dismiss-undo' }, today);
+        return { ...rest, waiting: state.waiting?.filter((w) => !going.includes(w)), justRemoved: [...held, ...going], notRemoved: undefined };
+      }
+    case 'undo-remove-waiting':
+      // In the order the phone lists them: the names begin with the time.
+      return state.justRemoved
+        ? { ...state, waiting: [...(state.waiting ?? []), ...state.justRemoved].sort((a, b) => (a.id < b.id ? -1 : 1)), justRemoved: null }
+        : state;
+    case 'waiting-not-removed': {
+      // One whose receipt was saved stays off the list, or it would be offered
+      // as new beside its own receipt. The next save asks the phone again.
+      const back = action.ids.filter((id) => state.unwanted?.includes(id));
+      if (back.length === 0) return state;
+      return {
+        ...state,
+        spentWaiting: state.spentWaiting?.filter((id) => !back.includes(id)),
+        unwanted: state.unwanted?.filter((id) => !back.includes(id)),
+        notRemoved: back.length,
+      };
+    }
     case 'intent-started':
       return { ...state, intentStart: undefined };
     case 'go':
@@ -286,6 +345,7 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
         ...state,
         justDeleted: null,
         justKept: null, justReturned: null, justSent: null, justAdded: null, justUnswapped: null, justSwapped: null,
+        notRemoved: undefined,
         // Said once, where it happened: a Settings visit next week is not told
         // about last week's restore.
         restored: null,
@@ -851,6 +911,7 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
       return { ...state, receipts: [...state.receipts, restoring], justDeleted: null };
     }
     case 'dismiss-undo':
+      if (state.justRemoved) return commitRemoved(state);
       if (state.justAdded) return { ...state, justAdded: null };
       if (state.justKept) return { ...state, justKept: null };
       if (state.justReturned) return { ...state, justReturned: null, justSent: null };
@@ -1024,7 +1085,9 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
         // as `erasedFrom` writes to the store.
         settings: { ...state.settings, letterName: '' },
         // The orders not yet saved are this person's purchases as well.
-        ...withoutWaiting(state, (state.waiting ?? []).map((w) => w.id)),
+        ...withoutWaiting(state, everyWaiting(state)),
+        unwanted: [...(state.unwanted ?? []), ...everyWaiting(state)],
+        justRemoved: null,
         openWaiting: null,
         sharedText: null,
         sharedFile: null,
@@ -1199,6 +1262,10 @@ export function useApp() {
     return onExternalChange((incoming) => rawDispatch({ type: 'sync', state: incoming }), today);
   }, [state.embedded, today]);
 
+  const openedShares = useRef(new Set<string>());
+  /** Ask the phone again what is waiting; set below, where the asking is. */
+  const collectWaiting = useRef(() => {});
+
   useEffect(() => {
     if (state.embedded) return;
     const ok = save({
@@ -1214,7 +1281,13 @@ export function useApp() {
     setSaveFailed(!ok);
     // Only once the receipt made from it is written: a save that failed keeps
     // the order waiting, which is then the only copy.
-    if (ok && state.spentWaiting?.length) void removeWaiting(state.spentWaiting);
+    if (ok && state.spentWaiting?.length) {
+      void removeWaiting(state.spentWaiting).then((ids) => {
+        if (ids.length === 0) return;
+        rawDispatch({ type: 'waiting-not-removed', ids });
+        collectWaiting.current();
+      });
+    }
   }, [state.spentWaiting, state.embedded, state.version, state.receipts, state.updates, state.onboardingSeen, state.settings, state.alertsSent, state.alertsLate, state.reviewAsked]);
 
   /*
@@ -1288,7 +1361,6 @@ export function useApp() {
    * the app opens and each time it comes back to the front — which is when
    * someone who just shared an order email arrives here, and is taken to it.
    */
-  const openedShares = useRef(new Set<string>());
   const alertsOn = state.settings.deadlineAlerts;
   useEffect(() => {
     if (state.embedded || !isNative()) return;
@@ -1308,6 +1380,7 @@ export function useApp() {
         rawDispatch({ type: 'waiting', orders: await readAllWaiting(found.items, ukDay(new Date())) });
       })();
     };
+    collectWaiting.current = collect;
     collect();
     document.addEventListener('visibilitychange', collect);
     return () => document.removeEventListener('visibilitychange', collect);

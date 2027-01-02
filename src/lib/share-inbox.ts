@@ -91,9 +91,14 @@ const refKey = (ref: string | null | undefined) => {
   return key.length >= 5 ? key : null;
 };
 
-const sameOrder = (a: { store: string | null; orderRef?: string | null }, b: { store: string | null; orderRef?: string | null }) => {
+type Told = { store: string | null; orderRef?: string | null; amount?: Pence | null };
+const sameOrder = (a: Told, b: Told) => {
   const ref = refKey(a.orderRef);
-  return ref !== null && ref === refKey(b.orderRef) && (a.store === null || b.store === null || a.store === b.store);
+  if (ref === null || ref !== refKey(b.orderRef)) return false;
+  if (a.store !== null && b.store !== null) return a.store === b.store;
+  // Two shops can use one number. With a shop unknown, two different totals
+  // are two orders: wrongly listed twice is seen, wrongly set aside is not.
+  return a.amount == null || b.amount == null || a.amount === b.amount;
 };
 
 export type SetAside = 'saved' | 'repeated' | 'refund' | 'not-goods' | 'no-total' | 'unreadable';
@@ -111,7 +116,7 @@ export type SetAside = 'saved' | 'repeated' | 'refund' | 'not-goods' | 'no-total
  */
 export function triage(
   waiting: readonly WaitingOrder[],
-  receipts: readonly Pick<Receipt, 'store' | 'orderRef'>[],
+  receipts: readonly (Pick<Receipt, 'store' | 'orderRef'> & Partial<Pick<Receipt, 'amount'>>)[],
 ): { orders: WaitingOrder[]; aside: { order: WaitingOrder; why: SetAside }[] } {
   const orders: WaitingOrder[] = [];
   const aside: { order: WaitingOrder; why: SetAside }[] = [];

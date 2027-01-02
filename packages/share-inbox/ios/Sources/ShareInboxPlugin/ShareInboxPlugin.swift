@@ -78,13 +78,21 @@ public class ShareInboxPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["base64": data.base64EncodedString()])
     }
 
+    /// Answers with the ids still on the phone, so a failure is said rather than assumed away.
     @objc func remove(_ call: CAPPluginCall) {
+        var failed: [String] = []
         for id in call.getArray("ids", String.self) ?? [] {
-            // The note first: without it the bytes are not an order, so a stop between the two re-offers nothing.
-            for ext in [ShareInboxPlugin.noteExtension, ShareInboxPlugin.dataExtension] {
-                if let url = file(id, ext) { try? FileManager.default.removeItem(at: url) }
-            }
+            // The bytes first, and the note only once they are gone: the note is what lists an order, so an email
+            // that could not be deleted stays where the person can see it, never on the phone and out of sight.
+            if !(gone(id, ShareInboxPlugin.dataExtension) && gone(id, ShareInboxPlugin.noteExtension)) { failed.append(id) }
         }
-        call.resolve()
+        call.resolve(["failed": failed])
+    }
+
+    /// Delete it, and whether it is not there now: one already gone is a success.
+    private func gone(_ id: String, _ ext: String) -> Bool {
+        guard let url = file(id, ext) else { return false }
+        try? FileManager.default.removeItem(at: url)
+        return !FileManager.default.fileExists(atPath: url.path)
     }
 }
