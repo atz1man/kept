@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { incomingFrom, JUST_SHARED_MS, openAtOnce, readWaitingText, triage, type WaitingOrder, type WaitingRead } from '../src/lib/share-inbox';
+import { collectsByItself, incomingFrom, JUST_SHARED_MS, openAtOnce, readWaitingText, triage, type WaitingOrder, type WaitingRead } from '../src/lib/share-inbox';
 import { reducer, type AppState } from '../src/app/state';
 import type { Receipt } from '../src/lib/types';
 
@@ -86,6 +86,17 @@ describe('the list in two', () => {
   });
 });
 
+describe('whether setting up collection is offered', () => {
+  const ua = (v: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148`;
+  it('not where Shortcuts would ask each time, which is before iOS 17', () => {
+    expect(['15_8', '16_7_2'].map((v) => collectsByItself(ua(v)))).toEqual([false, false]);
+    expect(['17_0', '18_6', '26_0'].map((v) => collectsByItself(ua(v)))).toEqual([true, true, true]);
+  });
+  it('and where the version is not given, as on an iPad, yes: the card says what it needs', () => {
+    expect(collectsByItself('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)')).toBe(true);
+  });
+});
+
 describe('which is opened on arrival', () => {
   const now = 10 * JUST_SHARED_MS;
   const none = new Set<string>();
@@ -119,7 +130,28 @@ describe('a waiting order stays until it is dealt with', () => {
   it('saved, it goes; the others stay', () => {
     const saved = reducer(opened, { type: 'add', receipt: receipt(), fromWaiting: true }, today);
     expect(saved.waiting?.map((w) => w.id)).toEqual(['b']);
-    expect(saved.spentWaiting).toEqual(['a']);
+    // Kept on the phone until its undo has gone, then let go of.
+    expect(saved.spentWaiting ?? []).toEqual([]);
+    for (const end of [{ type: 'dismiss-undo' }, { type: 'go', screen: 'add' }, { type: 'left' }] as const) {
+      expect(reducer(saved, end, today).spentWaiting, end.type).toEqual(['a']);
+    }
+    expect(reducer(saved, { type: 'remove-waiting', ids: ['b'] }, today).spentWaiting).toEqual(['a']);
+  });
+
+  it('saved and then undone, the order is waiting again and not deleted', () => {
+    const saved = reducer(opened, { type: 'add', receipt: receipt(), fromWaiting: true }, today);
+    const undone = reducer(saved, { type: 'undo-add' }, today);
+    expect(undone.receipts).toEqual([]);
+    expect(undone.waiting?.map((w) => w.id)).toEqual(['a', 'b']);
+    expect(undone.spentWaiting ?? []).toEqual([]);
+    expect(reducer(undone, { type: 'go', screen: 'home' }, today).spentWaiting ?? []).toEqual([]);
+  });
+
+  it('two saved one after the other: the first is done with, the second can be undone', () => {
+    const one = reducer(opened, { type: 'add', receipt: receipt(), fromWaiting: true }, today);
+    const two = reducer(reducer(one, { type: 'incoming', text: 'order b', waitingId: 'b' }, today), { type: 'add', receipt: receipt({ id: 'r2' }), fromWaiting: true }, today);
+    expect(two.spentWaiting).toEqual(['a']);
+    expect(reducer(two, { type: 'undo-add' }, today).waiting?.map((w) => w.id)).toEqual(['b']);
   });
 
   it('the next one opens with the last one’s undo bar gone, which sat over Save', () => {
@@ -195,7 +227,7 @@ describe('a waiting order stays until it is dealt with', () => {
     });
 
     it('but one whose receipt was saved is not offered again as new', () => {
-      const saved = reducer(opened, { type: 'add', receipt: receipt(), fromWaiting: true }, today);
+      const saved = reducer(reducer(opened, { type: 'add', receipt: receipt(), fromWaiting: true }, today), { type: 'dismiss-undo' }, today);
       expect(reducer(saved, { type: 'waiting-not-removed', ids: ['a'] }, today)).toBe(saved);
     });
 

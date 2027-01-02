@@ -49,6 +49,12 @@ export interface AppState extends KeptState {
    * they are back on the list, which is the safe way for that to fail.
    */
   justRemoved?: WaitingOrder[] | null;
+  /**
+   * The waiting order `justAdded` was made from, kept on the phone as long as
+   * its undo is on offer: Undo used to take the receipt away with the email it
+   * was made from already deleted, and the order was gone altogether.
+   */
+  savedFrom?: WaitingOrder | null;
   /** Of `spentWaiting`, the ones the person said to get rid of: told about if the phone will not. */
   unwanted?: string[];
   /** How many the phone would not delete, said on the waiting list until the next thing is done. */
@@ -169,6 +175,8 @@ export type Action =
   | { type: 'waiting-unreadable'; id: string }
   | { type: 'remove-waiting'; ids: string[] }
   | { type: 'undo-remove-waiting' }
+  /** The app went to the background. */
+  | { type: 'left' }
   /** The phone still holds these: removing them failed. */
   | { type: 'waiting-not-removed'; ids: string[] }
   | { type: 'intent-started' }
@@ -261,7 +269,11 @@ function withoutWaiting(state: AppState, ids: readonly string[]): Pick<AppState,
   };
 }
 
-const everyWaiting = (state: AppState) => [...(state.waiting ?? []), ...(state.justRemoved ?? [])].map((w) => w.id);
+/** Off the list, still on the phone, while an undo is on offer. */
+const held = (state: AppState) => [...(state.justRemoved ?? []), ...(state.savedFrom ? [state.savedFrom] : [])];
+const everyWaiting = (state: AppState) => [...(state.waiting ?? []), ...held(state)].map((w) => w.id);
+/** In the order the phone lists them: the names begin with the time. */
+const putBack = (state: AppState, back: WaitingOrder[]) => [...(state.waiting ?? []), ...back].sort((a, b) => (a.id < b.id ? -1 : 1));
 
 /** The undo has gone: what was removed by hand may now come off the phone. */
 function commitRemoved(state: AppState): AppState {
@@ -282,7 +294,9 @@ export async function openWaitingOrder(entry: InboxEntry, dispatch: (a: Action) 
  * let go of, so it is settled in one place rather than in each of those.
  */
 export function reducer(state: AppState, action: Action, today: Date): AppState {
-  const next = reduce(state, action, today);
+  let next = reduce(state, action, today);
+  // Its receipt is no longer on offer to undo, so the order is done with.
+  if (next.savedFrom && !next.justAdded) next = { ...next, ...withoutWaiting(next, [next.savedFrom.id]), savedFrom: null };
   if (!next.justRemoved || next.justRemoved !== state.justRemoved) return next;
   const another = next.justDeleted || next.justKept || next.justAdded || next.justReturned || next.justSent || next.justUnswapped || next.justSwapped;
   return another || action.type === 'go' || next.screen !== state.screen ? commitRemoved(next) : next;
@@ -305,7 +319,7 @@ function reduce(state: AppState, action: Action, today: Date): AppState {
       };
     case 'waiting': {
       // One saved or removed while the phone was being asked is not put back.
-      const spent = new Set([...(state.spentWaiting ?? []), ...(state.justRemoved ?? []).map((w) => w.id)]);
+      const spent = new Set([...(state.spentWaiting ?? []), ...held(state).map((w) => w.id)]);
       return { ...state, waiting: action.orders.filter((w) => !spent.has(w.id)) };
     }
     case 'waiting-unreadable':
@@ -315,15 +329,14 @@ function reduce(state: AppState, action: Action, today: Date): AppState {
         // Several removed one after another are one undo, not the last of them.
         const going = (state.waiting ?? []).filter((w) => action.ids.includes(w.id));
         if (going.length === 0) return state;
-        const held = state.justRemoved ?? [];
-        const rest = held.length ? state : reduce(state, { type: 'dismiss-undo' }, today);
-        return { ...rest, waiting: state.waiting?.filter((w) => !going.includes(w)), justRemoved: [...held, ...going], notRemoved: undefined };
+        const before = state.justRemoved ?? [];
+        const rest = before.length ? state : reducer(state, { type: 'dismiss-undo' }, today);
+        return { ...rest, waiting: state.waiting?.filter((w) => !going.includes(w)), justRemoved: [...before, ...going], notRemoved: undefined };
       }
+    case 'left':
+      return state.savedFrom ? { ...state, justAdded: null } : state;
     case 'undo-remove-waiting':
-      // In the order the phone lists them: the names begin with the time.
-      return state.justRemoved
-        ? { ...state, waiting: [...(state.waiting ?? []), ...state.justRemoved].sort((a, b) => (a.id < b.id ? -1 : 1)), justRemoved: null }
-        : state;
+      return state.justRemoved ? { ...state, waiting: putBack(state, state.justRemoved), justRemoved: null } : state;
     case 'waiting-not-removed': {
       // One whose receipt was saved stays off the list, or it would be offered
       // as new beside its own receipt. The next save asks the phone again.
@@ -921,7 +934,8 @@ function reduce(state: AppState, action: Action, today: Date): AppState {
       return state.justDeleted
         ? { ...state, justDeleted: null, alertsSent: pruneSent(state.alertsSent, state.receipts) }
         : state;
-    case 'add':
+    case 'add': {
+      const from = action.fromWaiting ? state.waiting?.find((w) => w.id === state.openWaiting) : undefined;
       // A shared email is spent once it is saved. It was never cleared, so
       // every later visit to Add re-read it and offered it again — two rows,
       // the money counted twice. Leaving Add WITHOUT saving keeps it.
@@ -929,7 +943,10 @@ function reduce(state: AppState, action: Action, today: Date): AppState {
       return {
         ...state,
         receipts: [...state.receipts, action.receipt],
-        ...(action.fromWaiting && state.openWaiting ? withoutWaiting(state, [state.openWaiting]) : {}),
+        ...(from ? { waiting: state.waiting?.filter((w) => w !== from) } : {}),
+        // One saved just before is settled: only the latest can be undone.
+        spentWaiting: state.savedFrom ? [...(state.spentWaiting ?? []), state.savedFrom.id] : state.spentWaiting,
+        savedFrom: from ?? null,
         openWaiting: null,
         screen: 'home',
         sharedText: null,
@@ -940,11 +957,13 @@ function reduce(state: AppState, action: Action, today: Date): AppState {
         justReturned: null, justSent: null, justUnswapped: null, justSwapped: null,
         alertsSent: state.justDeleted ? pruneSent(state.alertsSent, state.receipts) : state.alertsSent,
       };
+    }
     case 'undo-add': {
       const id = state.justAdded;
       if (!id) return state;
       const receipts = state.receipts.filter((r) => r.id !== id);
-      return { ...state, receipts, justAdded: null, alertsSent: pruneSent(state.alertsSent, receipts) };
+      const back = state.savedFrom ? { waiting: putBack(state, [state.savedFrom]), savedFrom: null } : {};
+      return { ...state, ...back, receipts, justAdded: null, alertsSent: pruneSent(state.alertsSent, receipts) };
     }
     case 'arrived': {
       /*
@@ -1088,6 +1107,7 @@ function reduce(state: AppState, action: Action, today: Date): AppState {
         ...withoutWaiting(state, everyWaiting(state)),
         unwanted: [...(state.unwanted ?? []), ...everyWaiting(state)],
         justRemoved: null,
+        savedFrom: null,
         openWaiting: null,
         sharedText: null,
         sharedFile: null,
@@ -1365,7 +1385,9 @@ export function useApp() {
   useEffect(() => {
     if (state.embedded || !isNative()) return;
     const collect = () => {
-      if (document.visibilityState !== 'visible') return;
+      // Leaving the app takes the save as meant. Closed with its undo still on
+      // offer, the order would be back next time beside its own receipt.
+      if (document.visibilityState !== 'visible') return rawDispatch({ type: 'left' });
       void (async () => {
         const found = await listInbox(alertsOn);
         if (!found) return;

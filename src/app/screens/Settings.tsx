@@ -3,6 +3,7 @@ import { color, font, radius } from '../../tokens';
 import { isNative } from '../../lib/mirror';
 import { FEED_ORIGIN, feedRefreshes } from '../../lib/feed-origin';
 import { storageNote } from '../../lib/persist';
+import { collectsByItself } from '../../lib/share-inbox';
 import { fmtDateLong, fromISODate } from '../../lib/dates';
 import { MAX_BACKUP_BYTES, parseBackup, restoredNote, type ImportSummary, type RestoreReport } from '../../lib/backup';
 import { backupFilename, saveJsonFile, savedWhere, type SaveOutcome } from '../../lib/save-file';
@@ -518,7 +519,7 @@ export function Settings({ settings, receipts, embedded, onExport, onRestore, re
         </Group>
       )}
 
-      {!embedded && isNative() && <CollectEmails />}
+      {!embedded && isNative() && collectsByItself(navigator.userAgent) && <CollectEmails />}
 
       {/* The samples, on their own: Erase everything was the only way to be
           rid of all of them, and it takes the real receipts too. */}
@@ -686,7 +687,7 @@ function CollectEmails() {
       foot={
         <p>
           Your iPhone can pass order emails to Quids In as they arrive, on this phone and without us seeing them. Works with
-          email you have in Apple’s Mail app. Each one waits on your home screen for you to check and save.
+          email you have in Apple’s Mail app, on iOS 17 or later. Each one waits on your home screen for you to check and save.
         </p>
       }
     >

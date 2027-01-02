@@ -80,7 +80,15 @@ export async function checkInbox(browser, origin, failures, { axe, picture = asy
     await picture(p, 'add');
     await p.getByRole('button', { name: 'Save receipt' }).click();
     await p.getByRole('heading', { name: '1 order to check' }).waitFor();
-    await p.waitForFunction(() => !window.__keptInbox().some((i) => i.id === '1-a'));
+    // Undone: the receipt goes and the order is waiting again, still on the phone.
+    await p.getByRole('button', { name: 'Undo', exact: true }).click();
+    await p.getByRole('heading', { name: '2 orders to check' }).waitFor();
+    expect((await ids(p)).includes('1-a'), 'undoing a save lost the order it was made from', await ids(p));
+    await p.locator('[data-waiting="1-a"] button').first().click();
+    await p.locator('#add-found').waitFor();
+    await p.getByRole('button', { name: 'Save receipt' }).click();
+    await p.getByRole('heading', { name: '1 order to check' }).waitFor();
+    await p.waitForFunction(() => !window.__keptInbox().some((i) => i.id === '1-a'), null, { timeout: 15000 });
     expect((await ids(p)).join() === '2-b,3-c,4-d', 'saving removed the wrong ones', await ids(p));
     await p.getByRole('button', { name: /^Show 2 that/ }).click();
     expect(/receipt you’ve saved/.test(await p.locator('[data-waiting-orders]').innerText()), 'the saved order’s next email is not recognised', '');
@@ -160,7 +168,7 @@ export async function checkInbox(browser, origin, failures, { axe, picture = asy
     const bought = ukIsoDay(new Date(Date.now() - 10 * 86_400_000));
     await date.fill(bought);
     await p.getByRole('button', { name: 'Save receipt' }).click();
-    await p.waitForFunction(() => window.__keptInbox().length === 0);
+    await p.waitForFunction(() => window.__keptInbox().length === 0, null, { timeout: 15000 });
     const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('kept.v1')).receipts.filter((r) => /Zebra lamp/.test(r.item)).map((r) => r.purchasedOn));
     expect(saved.join() === bought, 'the date given is not the one saved', saved);
     await c.close();

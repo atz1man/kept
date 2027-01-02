@@ -138,6 +138,16 @@ export function triage(
   return { orders, aside };
 }
 
+/**
+ * Whether this iPhone can pass emails on by itself. Shortcuts runs an Email
+ * automation without asking from iOS 17; before it, each one waits to be
+ * tapped. An iPad does not give its version, so only a known older one is no.
+ */
+export function collectsByItself(userAgent: string): boolean {
+  const ios = /\bOS (\d+)_\d/.exec(userAgent);
+  return !ios || Number(ios[1]) >= 17;
+}
+
 /** How long after sharing something a person opening the app has come to add it. */
 export const JUST_SHARED_MS = 30 * 60_000;
 
