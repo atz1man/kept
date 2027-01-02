@@ -9,17 +9,10 @@ import UniformTypeIdentifiers
 // App Group container's Inbox for the app to collect the next time it is
 // opened (packages/share-inbox). Apple does not let a share extension open
 // its app, so it says what happens next and gets out of the way. It reads
-// nothing, uploads nothing and keeps one item: a second share replaces the
-// first, which is the one that was never collected.
+// nothing and uploads nothing. Each share waits beside the ones before it
+// (OrderInbox.swift) until the app has saved it.
 
 final class ShareViewController: UIViewController {
-    /// The names packages/share-inbox reads. Held together by test/share-extension.test.ts.
-    static let inboxFolder = "Inbox"
-    static let noteName = "shared.json"
-    static let dataName = "shared.data"
-    /// A PDF bigger than this is not an order confirmation; it also has to cross the app's bridge as base64.
-    static let maxBytes = 15 * 1024 * 1024
-
     /// What is accepted, in the order it is preferred when one share carries several.
     static let accepted: [(type: UTType, mime: String, ext: String)] = [
         (.pdf, "application/pdf", "pdf"),
@@ -98,35 +91,20 @@ final class ShareViewController: UIViewController {
     }
 
     private func finish(_ data: Data?, kind: (type: UTType, mime: String, ext: String), name: String) {
-        let outcome: (String, String) = {
-            guard let data, !data.isEmpty else {
-                return ("Nothing to save", "That share arrived empty. Try sharing it again, or paste the order into Quids In.")
-            }
-            guard data.count <= Self.maxBytes else {
-                return ("That’s too big to read", "Quids In reads files up to 15 MB. Share the order confirmation page, or a screenshot of it.")
-            }
-            guard save(data, mime: kind.mime, name: name) else {
-                return ("Couldn’t save it", "Something went wrong keeping it for Quids In. Paste the order into the app instead.")
-            }
-            return ("Saved for Quids In", "Open Quids In to finish adding it. It reads it on your phone; nothing is uploaded.")
-        }()
-        DispatchQueue.main.async { self.show(outcome.0, outcome.1, finished: true) }
-    }
-
-    private func save(_ data: Data, mime: String, name: String) -> Bool {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "KeptAppGroup") as? String,
-              let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return false }
-        let inbox = container.appendingPathComponent(Self.inboxFolder, isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
-            // The bytes first, then the note that says they are complete: the
-            // app reads nothing without the note, so it never takes half a file.
-            try data.write(to: inbox.appendingPathComponent(Self.dataName), options: .atomic)
-            let note = try JSONSerialization.data(withJSONObject: ["name": name, "mime": mime])
-            try note.write(to: inbox.appendingPathComponent(Self.noteName), options: .atomic)
-            return true
-        } catch {
-            return false
+        let container = OrderInbox.appGroup().flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
+        let outcome: (String, String)
+        switch OrderInbox.save(data, name: name, mime: kind.mime, from: "share", in: container) {
+        case .saved:
+            outcome = ("Saved for Quids In", "Open Quids In to finish adding it. It reads it on your phone; nothing is uploaded.")
+        case .empty:
+            outcome = ("Nothing to save", "That share arrived empty. Try sharing it again, or paste the order into Quids In.")
+        case .tooBig:
+            outcome = ("That’s too big to read", "Quids In reads files up to 15 MB. Share the order confirmation page, or a screenshot of it.")
+        case .full:
+            outcome = ("Too many orders waiting", "Open Quids In and save or remove some of the ones already there, then share this again.")
+        case .failed:
+            outcome = ("Couldn’t save it", "Something went wrong keeping it for Quids In. Paste the order into the app instead.")
         }
+        DispatchQueue.main.async { self.show(outcome.0, outcome.1, finished: true) }
     }
 }

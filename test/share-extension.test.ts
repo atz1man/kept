@@ -54,13 +54,14 @@ describe('what the app makes of a shared item', () => {
 
 describe('both halves agree', () => {
   const ext = read('ios/App/QuidsInShare/ShareViewController.swift');
+  const queue = read('ios/App/App/OrderInbox.swift');
   const plugin = read('packages/share-inbox/ios/Sources/ShareInboxPlugin/ShareInboxPlugin.swift');
   const name = (src: string, key: string) => new RegExp(`static let ${key} = "([^"]+)"`).exec(src)?.[1];
 
-  it('on the inbox folder and the two file names', () => {
-    for (const key of ['inboxFolder', 'noteName', 'dataName']) {
+  it('on the inbox folder, the two kinds of file and the notice switch', () => {
+    for (const key of ['inboxFolder', 'noteExtension', 'dataExtension', 'notifyKey']) {
       expect(name(plugin, key), key).toBeTruthy();
-      expect(name(ext, key), key).toBe(name(plugin, key));
+      expect(name(queue, key), key).toBe(name(plugin, key));
     }
   });
 
@@ -75,13 +76,41 @@ describe('both halves agree', () => {
     expect(read('src/app/share-inbox-native.ts')).toContain("registerPlugin<ShareInboxPlugin>('ShareInbox')");
   });
 
-  it('writes the note last and empties the inbox when taken, so an order is offered once and never half-read', () => {
-    expect(ext.indexOf('dataName), options: .atomic')).toBeLessThan(ext.indexOf('noteName), options: .atomic'));
-    expect(plugin).toMatch(/defer \{\s*try\? FileManager\.default\.removeItem\(at: noteURL\)\s*try\? FileManager\.default\.removeItem\(at: dataURL\)/);
+  it('writes the note last, so an order is never half-read', () => {
+    const data = queue.indexOf('data.write(to: dataURL');
+    expect(data).toBeGreaterThan(0);
+    expect(data).toBeLessThan(queue.indexOf('note.write(to: noteURL'));
   });
 
-  it('and neither reaches the network', () => {
-    for (const src of [ext, plugin]) expect(src).not.toMatch(/URLSession|URLRequest|https?:/);
+  it('gives each order files of its own, so a second share does not replace the first', () => {
+    expect(queue).toMatch(/let id = "\\\(at\)-\\\(UUID\(\)\.uuidString\)"/);
+    expect(ext).toContain('OrderInbox.save(');
+    expect(ext).not.toContain('.write(to:');
+  });
+
+  it('deletes only when told to: listing and reading leave the order where it is', () => {
+    const method = (n: string) => new RegExp(`@objc func ${n}\\([\\s\\S]*?\\n    \\}`).exec(plugin)![0];
+    // One delete in the whole plugin, in `gone`, and only `remove` calls it.
+    expect(plugin.match(/removeItem\(/g)).toHaveLength(1);
+    expect(/private func gone\([\s\S]*?\n    \}/.exec(plugin)![0]).toContain('removeItem(');
+    expect(method('remove').match(/gone\(/g)).toHaveLength(2);
+    expect(plugin.match(/(?<!func )gone\(/g)).toHaveLength(2);
+    for (const n of ['list', 'read']) expect(method(n), n).not.toMatch(/removeItem|gone\(/);
+  });
+
+  it('keeps the note of an order whose bytes would not go, and says so', () => {
+    const remove = /@objc func remove\([\s\S]*?\n    \}/.exec(plugin)![0];
+    expect(remove).toMatch(/gone\(id, ShareInboxPlugin\.dataExtension\) && gone\(id, ShareInboxPlugin\.noteExtension\)/);
+    expect(remove).toContain('call.resolve(["failed": failed])');
+  });
+
+  it('and the app’s calls are the ones the plugin lists', () => {
+    // The app's calls and the plugin's list of them.
+    for (const n of ['list', 'read', 'remove']) expect(plugin).toContain(`CAPPluginMethod(name: "${n}"`);
+  });
+
+  it('and none reaches the network', () => {
+    for (const src of [ext, plugin, queue]) expect(src).not.toMatch(/URLSession|URLRequest|https?:/);
   });
 });
 

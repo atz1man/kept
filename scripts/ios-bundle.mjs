@@ -26,6 +26,7 @@ import { loadEnv } from 'vite';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { reportOnCrash, sayCrash } from './crash-report.mjs';
 import { answeringBridge } from './answering-bridge.mjs';
+import { checkInbox } from './ios-inbox.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 /*
@@ -1430,6 +1431,8 @@ if (!/Deadline alerts/.test(settingsText)) {
   }
   await octx.close();
 }
+
+await checkInbox(browser, ORIGIN, failures, { axe: AXE_SOURCE });
 
 if (errors.length > 0) {
   failures.push({ what: 'the iOS bundle raised page errors', saw: errors.join(' | ') });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { intentStart } from '../src/lib/share-inbox';
+import { INBOX_TYPES, intentStart } from '../src/lib/share-inbox';
 import { reducer, type AppState } from '../src/app/state';
 import type { WidgetDeadline } from '../src/lib/widget-snapshot';
 
@@ -77,12 +77,43 @@ describe('the actions that open the app', () => {
   });
 });
 
+describe('the action an Email automation runs', () => {
+  const action = /struct KeepOrderIntent: AppIntent \{[\s\S]*?\n\}/.exec(intents)![0];
+
+  it('keeps the order without opening the app, marked as nobody’s own choice', () => {
+    expect(action).toContain('openAppWhenRun = false');
+    expect(action.match(/OrderInbox\.save\(/g)).toHaveLength(2);
+    expect(action.match(/from: "mail"/g)).toHaveLength(2);
+  });
+
+  it('writes only kinds the app reads', () => {
+    const kinds = [...action.matchAll(/\(\.\w+, "([^"]+)"\)/g)].map((m) => m[1]);
+    expect([...kinds].sort()).toEqual([...INBOX_TYPES].sort());
+  });
+
+  it('says one is waiting only where the app has said it may, and names no shop', () => {
+    expect(action).toMatch(/bool\(forKey: OrderInbox\.notifyKey\) == true/);
+    expect(action).toContain('.authorizationStatus == .authorized');
+    expect(action).not.toContain('requestAuthorization');
+  });
+
+  it('is what the set-up steps in Settings tell people to pick', () => {
+    const settings = read('src/app/screens/Settings.tsx');
+    expect(action).toContain('title: LocalizedStringResource = "Keep an order email"');
+    expect(settings).toContain('pick Keep an order email');
+    expect(action).toContain('@Parameter(title: "Email text")');
+    expect(settings).toContain('Tap Email text');
+  });
+});
+
 describe('the actions are in the app', () => {
   const pbx = read('ios/App/App.xcodeproj/project.pbxproj');
 
   it('compiled into the App target', () => {
     expect(pbx).toContain('QuidsInIntentsCore.swift in Sources');
     expect(pbx).toContain('QuidsInIntents.swift in Sources');
+    // The queue, into the app AND the share extension: one build file each.
+    expect(pbx.match(/^\t\t\t\t\w+ \/\* OrderInbox\.swift in Sources \*\/,$/gm)).toHaveLength(2);
   });
 
   it('only from iOS 16, with AppIntents weakly linked so the app still opens on 15', () => {

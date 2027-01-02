@@ -37,6 +37,8 @@ interface Props {
   onKeepClosed: (ids: string[]) => void;
   /** Present when the iPhone app should explain its reminders before iOS asks. */
   reminders?: { onYes: () => void; onNo: () => void };
+  /** The orders waiting to be checked, where there are any (components/WaitingOrders.tsx). */
+  waiting?: React.ReactNode;
   /** To the Add screen; with a way in, it starts there — the camera, the file picker, the paste box. */
   onAdd: (start?: AddStart) => void;
   onWatch: () => void;
@@ -49,7 +51,7 @@ const sectionLabel = (c: string) => ({
   fontSize: 18, fontWeight: 700, color: c === color.muted ? color.ink : c, margin: '26px 4px 10px', letterSpacing: '-0.02em',
 });
 
-export function Home({ receipts, today, urgentDays, policyAlert, changedIds, onOpen, onSwipe, onKeepClosed, reminders, onAdd, onWatch, onClearSamples, undoShowing = false }: Props) {
+export function Home({ receipts, today, urgentDays, policyAlert, changedIds, onOpen, onSwipe, onKeepClosed, reminders, waiting, onAdd, onWatch, onClearSamples, undoShowing = false }: Props) {
   const [query, setQuery] = useState('');
   /*
    * The list follows the box; it does not hold it up. A search expands the
@@ -186,6 +188,8 @@ export function Home({ receipts, today, urgentDays, policyAlert, changedIds, onO
           </div>
         </section>
       )}
+
+      {!searching && waiting}
 
       {!empty && !searching && (
         <Balance

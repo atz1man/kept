@@ -6,7 +6,8 @@ import { isNative } from '../lib/mirror';
 import { cleanupPhotos } from '../lib/photos';
 import { onNotificationTap, syncScheduled } from './schedule-native';
 import { writeWidget } from './widget-native';
-import { takeShared } from './share-inbox-native';
+import { listInbox, readAllWaiting, readInbox, removeWaiting, type InboxEntry } from './share-inbox-native';
+import { openAtOnce, type WaitingOrder } from '../lib/share-inbox';
 import { widgetSnapshot } from '../lib/widget-snapshot';
 import { askForReview } from './purchases';
 import { celebrationLeft, shouldAskForReview, type ReviewAsked } from '../lib/review-prompt';
@@ -35,6 +36,29 @@ export interface AppState extends KeptState {
   sharedFile?: File | null;
   /** Counts shares that arrived while the app was open, so Add starts afresh for each. */
   shareId?: number;
+  /** Orders waiting on this iPhone to be checked and saved (lib/share-inbox.ts). */
+  waiting?: WaitingOrder[];
+  /** The waiting order Add was opened with. */
+  openWaiting?: string | null;
+  /** Waiting orders saved or removed: off the list at once, off the phone when the library is written. */
+  spentWaiting?: string[];
+  /**
+   * Waiting orders just taken off the list by hand, while "Undo" is on offer.
+   * They are still on the phone: each may be the only copy of an order, so
+   * nothing is deleted until the offer has gone. If the app is closed first
+   * they are back on the list, which is the safe way for that to fail.
+   */
+  justRemoved?: WaitingOrder[] | null;
+  /**
+   * The waiting order `justAdded` was made from, kept on the phone as long as
+   * its undo is on offer: Undo used to take the receipt away with the email it
+   * was made from already deleted, and the order was gone altogether.
+   */
+  savedFrom?: WaitingOrder | null;
+  /** Of `spentWaiting`, the ones the person said to get rid of: told about if the phone will not. */
+  unwanted?: string[];
+  /** How many the phone would not delete, said on the waiting list until the next thing is done. */
+  notRemoved?: number;
   /** How a Siri or Shortcuts action asked Add to start — the paste box or the camera — until Add has. */
   intentStart?: 'paste' | 'scan';
   /** True in the landing page's demo, framed or not (see embed.ts): nothing is read or written to disk. */
@@ -146,7 +170,15 @@ export interface AppState extends KeptState {
 
 export type Action =
   | { type: 'go'; screen: Screen }
-  | { type: 'incoming'; text?: string; file?: File; start?: 'paste' | 'scan' }
+  | { type: 'incoming'; text?: string; file?: File; start?: 'paste' | 'scan'; waitingId?: string }
+  | { type: 'waiting'; orders: WaitingOrder[] }
+  | { type: 'waiting-unreadable'; id: string }
+  | { type: 'remove-waiting'; ids: string[] }
+  | { type: 'undo-remove-waiting' }
+  /** The app went to the background. */
+  | { type: 'left' }
+  /** The phone still holds these: removing them failed. */
+  | { type: 'waiting-not-removed'; ids: string[] }
   | { type: 'intent-started' }
   | { type: 'open'; id: string }
   | { type: 'ob-next' }
@@ -163,7 +195,8 @@ export type Action =
   | { type: 'wipe' }
   | { type: 'clear-samples' }
   | { type: 'sync'; state: KeptState }
-  | { type: 'add'; receipt: Receipt }
+  /** `fromWaiting`: made from the waiting order Add was opened with, which is then done with. */
+  | { type: 'add'; receipt: Receipt; fromWaiting?: boolean }
   | { type: 'update'; receipt: Receipt }
   /** The file as read: merged by the reducer against the receipts it lands on. */
   | { type: 'restore'; backup: ImportSummary }
@@ -229,19 +262,93 @@ export function openingScreen(
   return onboardingSeen || embedded ? 'home' : 'onboard';
 }
 
+function withoutWaiting(state: AppState, ids: readonly string[]): Pick<AppState, 'waiting' | 'spentWaiting'> {
+  return {
+    waiting: state.waiting?.filter((w) => !ids.includes(w.id)),
+    spentWaiting: [...(state.spentWaiting ?? []), ...ids],
+  };
+}
+
+/** Off the list, still on the phone, while an undo is on offer. */
+const held = (state: AppState) => [...(state.justRemoved ?? []), ...(state.savedFrom ? [state.savedFrom] : [])];
+const everyWaiting = (state: AppState) => [...(state.waiting ?? []), ...held(state)].map((w) => w.id);
+/** In the order the phone lists them: the names begin with the time. */
+const putBack = (state: AppState, back: WaitingOrder[]) => [...(state.waiting ?? []), ...back].sort((a, b) => (a.id < b.id ? -1 : 1));
+
+/** The undo has gone: what was removed by hand may now come off the phone. */
+function commitRemoved(state: AppState): AppState {
+  const ids = state.justRemoved?.map((w) => w.id);
+  if (!ids) return state;
+  return { ...state, ...withoutWaiting(state, ids), unwanted: [...(state.unwanted ?? []), ...ids], justRemoved: null };
+}
+
+/** Open a waiting order on the Add screen. It stays waiting until it is saved. */
+export async function openWaitingOrder(entry: InboxEntry, dispatch: (a: Action) => void): Promise<void> {
+  const incoming = await readInbox(entry);
+  dispatch(incoming ? { type: 'incoming', ...incoming, waitingId: entry.id } : { type: 'waiting-unreadable', id: entry.id });
+}
+
+/**
+ * One undo is on offer at a time, and leaving the screen ends it. Every other
+ * undo is cleared by the action that replaces it; this one also has files to
+ * let go of, so it is settled in one place rather than in each of those.
+ */
 export function reducer(state: AppState, action: Action, today: Date): AppState {
+  let next = reduce(state, action, today);
+  // Its receipt is no longer on offer to undo, so the order is done with.
+  if (next.savedFrom && !next.justAdded) next = { ...next, ...withoutWaiting(next, [next.savedFrom.id]), savedFrom: null };
+  if (!next.justRemoved || next.justRemoved !== state.justRemoved) return next;
+  const another = next.justDeleted || next.justKept || next.justAdded || next.justReturned || next.justSent || next.justUnswapped || next.justSwapped;
+  return another || action.type === 'go' || next.screen !== state.screen ? commitRemoved(next) : next;
+}
+
+function reduce(state: AppState, action: Action, today: Date): AppState {
   switch (action.type) {
     case 'incoming':
       // Shared in from another app while Quids In was closed or behind it:
       // straight to Add, as a share at launch does (`openingScreen`).
       return {
-        ...state,
-        screen: 'add',
+        // Arriving at Add is arriving at Add, however it came about: the undo
+        // bar of a receipt just saved sat over the next one's Save button.
+        ...reducer(state, { type: 'go', screen: 'add' }, today),
         sharedText: action.text ?? null,
         sharedFile: action.file ?? null,
         shareId: (state.shareId ?? 0) + 1,
         intentStart: action.start,
+        openWaiting: action.waitingId ?? null,
       };
+    case 'waiting': {
+      // One saved or removed while the phone was being asked is not put back.
+      const spent = new Set([...(state.spentWaiting ?? []), ...held(state).map((w) => w.id)]);
+      return { ...state, waiting: action.orders.filter((w) => !spent.has(w.id)) };
+    }
+    case 'waiting-unreadable':
+      return { ...state, waiting: state.waiting?.map((w) => (w.id === action.id ? { ...w, read: { kind: 'unreadable' } } : w)) };
+    case 'remove-waiting':
+      {
+        // Several removed one after another are one undo, not the last of them.
+        const going = (state.waiting ?? []).filter((w) => action.ids.includes(w.id));
+        if (going.length === 0) return state;
+        const before = state.justRemoved ?? [];
+        const rest = before.length ? state : reducer(state, { type: 'dismiss-undo' }, today);
+        return { ...rest, waiting: state.waiting?.filter((w) => !going.includes(w)), justRemoved: [...before, ...going], notRemoved: undefined };
+      }
+    case 'left':
+      return state.savedFrom ? { ...state, justAdded: null } : state;
+    case 'undo-remove-waiting':
+      return state.justRemoved ? { ...state, waiting: putBack(state, state.justRemoved), justRemoved: null } : state;
+    case 'waiting-not-removed': {
+      // One whose receipt was saved stays off the list, or it would be offered
+      // as new beside its own receipt. The next save asks the phone again.
+      const back = action.ids.filter((id) => state.unwanted?.includes(id));
+      if (back.length === 0) return state;
+      return {
+        ...state,
+        spentWaiting: state.spentWaiting?.filter((id) => !back.includes(id)),
+        unwanted: state.unwanted?.filter((id) => !back.includes(id)),
+        notRemoved: back.length,
+      };
+    }
     case 'intent-started':
       return { ...state, intentStart: undefined };
     case 'go':
@@ -251,12 +358,16 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
         ...state,
         justDeleted: null,
         justKept: null, justReturned: null, justSent: null, justAdded: null, justUnswapped: null, justSwapped: null,
+        notRemoved: undefined,
         // Said once, where it happened: a Settings visit next week is not told
         // about last week's restore.
         restored: null,
         // The undo is gone, so what was said about the receipt it held goes too.
         alertsSent: state.justDeleted ? pruneSent(state.alertsSent, state.receipts) : state.alertsSent,
         screen: action.screen,
+        // A waiting order is on the home list until it is saved, so the next
+        // visit to Add is for whatever the person came to add.
+        ...(state.openWaiting ? { sharedText: null, sharedFile: null, openWaiting: null } : {}),
         selId: action.screen === 'detail' || action.screen === 'edit' || action.screen === 'pack' ? state.selId : null,
       };
     case 'open': {
@@ -813,6 +924,7 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
       return { ...state, receipts: [...state.receipts, restoring], justDeleted: null };
     }
     case 'dismiss-undo':
+      if (state.justRemoved) return commitRemoved(state);
       if (state.justAdded) return { ...state, justAdded: null };
       if (state.justKept) return { ...state, justKept: null };
       if (state.justReturned) return { ...state, justReturned: null, justSent: null };
@@ -822,7 +934,8 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
       return state.justDeleted
         ? { ...state, justDeleted: null, alertsSent: pruneSent(state.alertsSent, state.receipts) }
         : state;
-    case 'add':
+    case 'add': {
+      const from = action.fromWaiting ? state.waiting?.find((w) => w.id === state.openWaiting) : undefined;
       // A shared email is spent once it is saved. It was never cleared, so
       // every later visit to Add re-read it and offered it again — two rows,
       // the money counted twice. Leaving Add WITHOUT saving keeps it.
@@ -830,6 +943,11 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
       return {
         ...state,
         receipts: [...state.receipts, action.receipt],
+        ...(from ? { waiting: state.waiting?.filter((w) => w !== from) } : {}),
+        // One saved just before is settled: only the latest can be undone.
+        spentWaiting: state.savedFrom ? [...(state.spentWaiting ?? []), state.savedFrom.id] : state.spentWaiting,
+        savedFrom: from ?? null,
+        openWaiting: null,
         screen: 'home',
         sharedText: null,
         sharedFile: null,
@@ -839,11 +957,13 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
         justReturned: null, justSent: null, justUnswapped: null, justSwapped: null,
         alertsSent: state.justDeleted ? pruneSent(state.alertsSent, state.receipts) : state.alertsSent,
       };
+    }
     case 'undo-add': {
       const id = state.justAdded;
       if (!id) return state;
       const receipts = state.receipts.filter((r) => r.id !== id);
-      return { ...state, receipts, justAdded: null, alertsSent: pruneSent(state.alertsSent, receipts) };
+      const back = state.savedFrom ? { waiting: putBack(state, [state.savedFrom]), savedFrom: null } : {};
+      return { ...state, ...back, receipts, justAdded: null, alertsSent: pruneSent(state.alertsSent, receipts) };
     }
     case 'arrived': {
       /*
@@ -983,6 +1103,14 @@ export function reducer(state: AppState, action: Action, today: Date): AppState 
         // who the person is, and erasing everything has to take it. The same
         // as `erasedFrom` writes to the store.
         settings: { ...state.settings, letterName: '' },
+        // The orders not yet saved are this person's purchases as well.
+        ...withoutWaiting(state, everyWaiting(state)),
+        unwanted: [...(state.unwanted ?? []), ...everyWaiting(state)],
+        justRemoved: null,
+        savedFrom: null,
+        openWaiting: null,
+        sharedText: null,
+        sharedFile: null,
         justDeleted: null,
         justKept: null, justReturned: null, justSent: null, justAdded: null, justUnswapped: null, justSwapped: null,
         restored: null,
@@ -1154,6 +1282,10 @@ export function useApp() {
     return onExternalChange((incoming) => rawDispatch({ type: 'sync', state: incoming }), today);
   }, [state.embedded, today]);
 
+  const openedShares = useRef(new Set<string>());
+  /** Ask the phone again what is waiting; set below, where the asking is. */
+  const collectWaiting = useRef(() => {});
+
   useEffect(() => {
     if (state.embedded) return;
     const ok = save({
@@ -1167,7 +1299,16 @@ export function useApp() {
       reviewAsked: state.reviewAsked,
     });
     setSaveFailed(!ok);
-  }, [state.embedded, state.version, state.receipts, state.updates, state.onboardingSeen, state.settings, state.alertsSent, state.alertsLate, state.reviewAsked]);
+    // Only once the receipt made from it is written: a save that failed keeps
+    // the order waiting, which is then the only copy.
+    if (ok && state.spentWaiting?.length) {
+      void removeWaiting(state.spentWaiting).then((ids) => {
+        if (ids.length === 0) return;
+        rawDispatch({ type: 'waiting-not-removed', ids });
+        collectWaiting.current();
+      });
+    }
+  }, [state.spentWaiting, state.embedded, state.version, state.receipts, state.updates, state.onboardingSeen, state.settings, state.alertsSent, state.alertsLate, state.reviewAsked]);
 
   /*
    * Pictures whose receipt has gone, cleared once per launch.
@@ -1236,22 +1377,36 @@ export function useApp() {
   }, [state.embedded]);
 
   /*
-   * Anything shared in through the iPhone's share sheet (src/lib/share-inbox.ts),
-   * collected when the app opens and each time it comes back to the front —
-   * which is when someone who just shared an order email arrives here.
+   * The orders waiting on the phone (src/lib/share-inbox.ts), looked for when
+   * the app opens and each time it comes back to the front — which is when
+   * someone who just shared an order email arrives here, and is taken to it.
    */
+  const alertsOn = state.settings.deadlineAlerts;
   useEffect(() => {
     if (state.embedded || !isNative()) return;
     const collect = () => {
-      if (document.visibilityState !== 'visible') return;
-      void takeShared().then((incoming) => {
-        if (incoming) rawDispatch({ type: 'incoming', ...incoming });
-      });
+      // Leaving the app takes the save as meant. Closed with its undo still on
+      // offer, the order would be back next time beside its own receipt.
+      if (document.visibilityState !== 'visible') return rawDispatch({ type: 'left' });
+      void (async () => {
+        const found = await listInbox(alertsOn);
+        if (!found) return;
+        const id = openAtOnce(found.items, openedShares.current, Date.now());
+        // A Siri action asked for something in particular, so that comes first;
+        // the order is on the list.
+        if (found.start) rawDispatch({ type: 'incoming', start: found.start });
+        else if (id) {
+          openedShares.current.add(id);
+          await openWaitingOrder(found.items.find((i) => i.id === id)!, rawDispatch);
+        }
+        rawDispatch({ type: 'waiting', orders: await readAllWaiting(found.items, ukDay(new Date())) });
+      })();
     };
+    collectWaiting.current = collect;
     collect();
     document.addEventListener('visibilitychange', collect);
     return () => document.removeEventListener('visibilitychange', collect);
-  }, [state.embedded]);
+  }, [state.embedded, alertsOn]);
 
   /*
    * The Home Screen widget's next deadlines, rewritten whenever the receipts
