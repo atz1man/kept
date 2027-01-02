@@ -192,6 +192,12 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+      - name: The waiting-orders limit holds with many writers at once
+        # Real processes and threads on the real file, which the iPhone build
+        # below only compiles. First because it takes seconds.
+        run: |
+          swiftc -parse-as-library ios/App/App/OrderInbox.swift test/swift/order-inbox-race.swift -o "$RUNNER_TEMP/race"
+          "$RUNNER_TEMP/race"
       - name: Build the iOS web bundle
         run: npm run build:ios
       - name: Sync it into the Xcode project, and install the pods

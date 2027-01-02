@@ -189,5 +189,30 @@ export async function checkInbox(browser, origin, failures, { axe, picture = asy
     await c.close();
   };
 
-  await Promise.all([automation, shared, small, undated, unread].map((f) => f().catch((e) => say(`${f.name} stopped`, e.message))));
+  const untotalled = async () => {
+    // The only email about an order gave no total: it is listed, says so, and
+    // cannot be saved until somebody gives one. An advert is still set aside.
+    const { c, p } = await open([
+      mail('1-t', `ASOS\nYour order is on its way\nOrder number: 777777\nOrder date: ${day}`),
+      mail('2-t', 'ASOS\nOrder now: new season in'),
+    ]);
+    await skip(p);
+    await p.getByRole('heading', { name: '1 order to check' }).waitFor();
+    expect((await listed(p)).join() === '1-t', 'an order with a number and no total is not listed', await listed(p));
+    const row = await p.locator('[data-waiting="1-t"]').innerText();
+    expect(/No total found in it/.test(row), 'its row does not say the total is missing', row);
+    await picture(p, 'untotalled');
+    await p.locator('[data-waiting="1-t"] button').first().click();
+    await p.locator('#add-found').waitFor();
+    const bar = p.locator('[data-save-bar] button');
+    expect((await bar.isDisabled()) && (await bar.innerText()) === 'Add the total to save', 'an order with no total can be saved', await bar.innerText());
+    await p.locator('#add-total').fill('32.00');
+    await p.getByRole('button', { name: 'Save receipt' }).click();
+    await p.waitForFunction(() => !window.__keptInbox().some((i) => i.id === '1-t'), null, { timeout: 15000 });
+    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('kept.v1')).receipts.filter((r) => r.orderRef === '777777').map((r) => r.amount));
+    expect(saved.join() === '3200', 'the total given is not the one saved', saved);
+    await c.close();
+  };
+
+  await Promise.all([automation, shared, small, undated, unread, untotalled].map((f) => f().catch((e) => say(`${f.name} stopped`, e.message))));
 }
