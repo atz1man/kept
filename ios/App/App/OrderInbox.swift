@@ -23,6 +23,8 @@ enum OrderInbox {
     static let maxBytes = 15 * 1024 * 1024
     /// An automation set to match every email must not fill the phone. Refused past this, never dropped.
     static let maxWaiting = 100
+    /// Held while counting and adding, by whichever process is writing. Never deleted: a lock on a deleted file holds nobody out.
+    static let lockFile = "waiting.lock"
 
     enum Outcome: Equatable { case saved, empty, tooBig, full, failed }
 
@@ -36,6 +38,7 @@ enum OrderInbox {
         guard data.count <= maxBytes else { return .tooBig }
         guard let container else { return .failed }
         let inbox = container.appendingPathComponent(inboxFolder, isDirectory: true)
+        // Asked early so a full list costs no writing, and again under the lock, where the answer holds.
         guard waiting(in: container) < maxWaiting else { return .full }
         let at = Int64(now.timeIntervalSince1970 * 1000)
         // The time first, so the names sort oldest first; the rest so two in one moment are two.
@@ -48,12 +51,41 @@ enum OrderInbox {
             // app reads nothing without the note, so it never takes half a file.
             try data.write(to: dataURL, options: .atomic)
             let note = try JSONSerialization.data(withJSONObject: ["name": name, "mime": mime, "from": from, "at": String(at)])
-            try note.write(to: noteURL, options: .atomic)
-            return .saved
+            // Only the count and the small note are inside the lock. iOS ends an
+            // app suspended while it holds one in a shared folder, so it is
+            // never held while an order's bytes are being written.
+            let added = try alone(in: inbox) { () throws -> Bool in
+                guard waiting(in: container) < maxWaiting else { return false }
+                try note.write(to: noteURL, options: .atomic)
+                return true
+            }
+            if added { return .saved }
+            try? FileManager.default.removeItem(at: dataURL)
+            return .full
         } catch {
             try? FileManager.default.removeItem(at: dataURL)
             return .failed
         }
+    }
+
+    /// Run `work` with every other writer held out, here or in another process.
+    ///
+    /// The share extension and the app are two processes, and two automations
+    /// can overlap inside one, so a lock in memory is not enough. Each call
+    /// opens the file for itself, which is what makes `flock` hold out a second
+    /// thread as well; the system lets go of it if the process dies. It waits
+    /// about five seconds at most, then the order is refused and that is said.
+    private static func alone<T>(in inbox: URL, _ work: () throws -> T) throws -> T {
+        let fd = open(inbox.appendingPathComponent(lockFile).path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
+        defer { close(fd) }
+        var tries = 0
+        while flock(fd, LOCK_EX | LOCK_NB) != 0 {
+            guard errno == EWOULDBLOCK || errno == EINTR, tries < 500 else { throw CocoaError(.fileWriteUnknown) }
+            tries += 1
+            usleep(10_000)
+        }
+        return try work()
     }
 
     static func waiting(in container: URL?) -> Int {

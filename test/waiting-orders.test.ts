@@ -61,7 +61,55 @@ describe('the list in two', () => {
     const list = [waiting('sent', order({ amount: null, orderRef: '777777' })), waiting('paid', order({ orderRef: '777777' }))];
     const out = triage(list, []);
     expect(out.orders.map((w) => w.id)).toEqual(['paid']);
-    expect(why(out)).toEqual([['sent', 'no-total']]);
+    expect(why(out)).toEqual([['sent', 'repeated']]);
+  });
+
+  describe('with no total', () => {
+    const sent = (over: Partial<Extract<WaitingRead, { kind: 'order' }>> = {}) => order({ amount: null, orderRef: '777777', ...over });
+
+    it('is listed when a known shop gives an order number, read from the email itself', () => {
+      const read = readWaitingText('ASOS\nYour order is on its way\nOrder number: 777777', today);
+      expect(read).toMatchObject({ kind: 'order', store: 'ASOS', amount: null, orderRef: '777777' });
+      expect(triage([waiting('sent', read)], []).orders.map((w) => w.id)).toEqual(['sent']);
+    });
+
+    it('is still set aside with no number, one too short to trust, or no shop', () => {
+      const list = [waiting('advert', sent({ orderRef: null })), waiting('till', sent({ orderRef: '1234' })), waiting('who', sent({ store: null }))];
+      expect(why(triage(list, []))).toEqual([['advert', 'no-total'], ['till', 'no-total'], ['who', 'no-total']]);
+      expect(triage([waiting('ad', readWaitingText('ASOS\nOrder now: new season in', today))], []).orders).toEqual([]);
+    });
+
+    it('is not offered again once saved, and two about one order are one', () => {
+      expect(why(triage([waiting('sent', sent())], [receipt({ orderRef: '777777' })]))).toEqual([['sent', 'saved']]);
+      const out = triage([waiting('sent', sent()), waiting('here', sent())], []);
+      expect(out.orders.map((w) => w.id)).toEqual(['sent']);
+      expect(why(out)).toEqual([['here', 'repeated']]);
+    });
+
+    it('never leads over the email with the total, even shared by hand first', () => {
+      const out = triage([waiting('hand', sent(), { from: 'share' }), waiting('paid', order({ orderRef: '777777' }))], []);
+      expect(out.orders.map((w) => w.id)).toEqual(['paid']);
+      expect(why(out)).toEqual([['hand', 'repeated']]);
+    });
+
+    it('keeps both halves in the order they arrived', () => {
+      const list = [waiting('1', sent()), waiting('2', sent({ orderRef: null })), waiting('3'), waiting('4', { kind: 'unreadable' })];
+      const out = triage(list, []);
+      expect(out.orders.map((w) => w.id)).toEqual(['1', '3']);
+      expect(out.aside.map((a) => a.order.id)).toEqual(['2', '4']);
+    });
+
+    it('a refund or a cancellation with an order number is still not one', () => {
+      for (const text of ['Your refund is on its way\nASOS\nOrder number: 777777', 'Your ASOS order has been cancelled\nOrder number: 777777']) {
+        expect(why(triage([waiting('r', readWaitingText(text, today))], []))).toEqual([['r', 'refund']]);
+      }
+    });
+  });
+
+  it('a total in euros is a total: listed, with no pounds claimed', () => {
+    const read = readWaitingText('Thanks for your ASOS order\nTotal €45.00', today);
+    expect(read).toMatchObject({ kind: 'order', amount: null, foreign: true });
+    expect(triage([waiting('eu', read)], []).orders.map((w) => w.id)).toEqual(['eu']);
   });
 
   it('with the shop unknown, takes two totals to be two orders', () => {

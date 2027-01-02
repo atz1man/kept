@@ -82,6 +82,15 @@ describe('both halves agree', () => {
     expect(data).toBeLessThan(queue.indexOf('note.write(to: noteURL'));
   });
 
+  it('counts and adds under one lock, so writers at the same moment cannot pass the limit', () => {
+    // That it holds is test/swift/order-inbox-race.swift, run in CI; this is that it stays round both halves.
+    const locked = /alone\(in: inbox\) \{([\s\S]*?)\n            \}/.exec(queue)![1];
+    expect(locked).toMatch(/waiting\(in: container\) < maxWaiting[\s\S]*note\.write\(/);
+    // The bytes are written before it: iOS ends an app suspended holding a shared lock.
+    expect(locked).not.toContain('data.write(');
+    expect(queue.match(/note\.write\(/g)).toHaveLength(1);
+  });
+
   it('gives each order files of its own, so a second share does not replace the first', () => {
     expect(queue).toMatch(/let id = "\\\(at\)-\\\(UUID\(\)\.uuidString\)"/);
     expect(ext).toContain('OrderInbox.save(');

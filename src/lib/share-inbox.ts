@@ -57,7 +57,11 @@ export function incomingFrom(item: InboxItem | null | undefined): Incoming | nul
 
 /** What was made of a waiting item without anybody looking at it: enough to list it, never enough to save it. */
 export type WaitingRead =
-  | { kind: 'order'; store: string | null; amount: Pence | null; item: string | null; orderRef: string | null }
+  | {
+      kind: 'order'; store: string | null; amount: Pence | null; item: string | null; orderRef: string | null;
+      /** `amount` is null because the total is in euros or dollars, not because there is none. */
+      foreign?: boolean;
+    }
   /** A PDF or a picture: read when it is opened, which is where the readers are. */
   | { kind: 'document'; what: 'PDF' | 'picture' }
   /** Read, and it is not a purchase that could go back. Its first line, so the person can tell which email it was. */
@@ -82,7 +86,7 @@ export function readWaitingText(text: string, today: Date): WaitingRead {
   const v = outcome.value;
   if (v.refund) return { kind: 'other', why: 'refund', line };
   if (v.notGoods) return { kind: 'other', why: 'not-goods', line };
-  return { kind: 'order', store: v.store, amount: v.foreignTotal ? null : v.amount, item: v.item, orderRef: v.orderRef };
+  return { kind: 'order', store: v.store, amount: v.foreignTotal ? null : v.amount, item: v.item, orderRef: v.orderRef, ...(v.foreignTotal ? { foreign: true } : {}) };
 }
 
 const refKey = (ref: string | null | undefined) => {
@@ -101,6 +105,9 @@ const sameOrder = (a: Told, b: Told) => {
   return a.amount == null || b.amount == null || a.amount === b.amount;
 };
 
+/** Read as an order, and nothing in it says what was paid. */
+const noTotal = (w: WaitingOrder) => w.read.kind === 'order' && w.read.amount === null && !w.read.foreign;
+
 export type SetAside = 'saved' | 'repeated' | 'refund' | 'not-goods' | 'no-total' | 'unreadable';
 
 /**
@@ -110,7 +117,14 @@ export type SetAside = 'saved' | 'repeated' | 'refund' | 'not-goods' | 'no-total
  *
  * One order sends several emails (confirmed, dispatched, delivered), and all
  * of them match "order" in an automation, so the same order number a second
- * time is set aside. What somebody shared BY HAND is only ever set aside as
+ * time is set aside. Nor does a missing total settle it: many shops send
+ * "your order is on its way" with a number and no price, and where that is the
+ * only email that came, setting it aside hid a real order. So one from a known
+ * shop with an order number is listed, after every email that does give a
+ * total has had its turn, and Add asks for the total. With neither number nor
+ * total it is as likely an advert, and is still set aside.
+ *
+ * What somebody shared BY HAND is only ever set aside as
  * already saved or repeated: they chose it, so "no total" is a thing to put
  * right on the Add screen, not a reason to doubt them.
  */
@@ -119,23 +133,27 @@ export function triage(
   receipts: readonly (Pick<Receipt, 'store' | 'orderRef'> & Partial<Pick<Receipt, 'amount'>>)[],
 ): { orders: WaitingOrder[]; aside: { order: WaitingOrder; why: SetAside }[] } {
   const orders: WaitingOrder[] = [];
-  const aside: { order: WaitingOrder; why: SetAside }[] = [];
+  const doubts = new Map<WaitingOrder, SetAside>();
   const doubt = (w: WaitingOrder): SetAside | null => {
     const { read } = w;
     if (read.kind === 'unreadable') return 'unreadable';
     if (read.kind === 'other') return w.from === 'mail' ? read.why : null;
     if (read.kind === 'document') return null;
     if (receipts.some((r) => sameOrder(r, read))) return 'saved';
-    if (read.amount === null && w.from === 'mail') return 'no-total';
+    if (noTotal(w) && w.from === 'mail' && (read.store === null || refKey(read.orderRef) === null)) return 'no-total';
     if (orders.some((o) => o.read.kind === 'order' && sameOrder(o.read, read))) return 'repeated';
     return null;
   };
-  for (const w of waiting) {
+  // Those without a total last, whenever they came, so the email that leads for an order is one that gives it.
+  for (const w of [...waiting.filter((x) => !noTotal(x)), ...waiting.filter(noTotal)]) {
     const why = doubt(w);
-    if (why) aside.push({ order: w, why });
+    if (why) doubts.set(w, why);
     else orders.push(w);
   }
-  return { orders, aside };
+  return {
+    orders: waiting.filter((w) => !doubts.has(w)),
+    aside: waiting.flatMap((w) => (doubts.has(w) ? [{ order: w, why: doubts.get(w)! }] : [])),
+  };
 }
 
 /**

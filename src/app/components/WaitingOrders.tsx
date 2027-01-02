@@ -35,7 +35,10 @@ function keptDay(at: number | null): string {
 
 function detail(w: WaitingOrder): string {
   const came = w.from === 'share' ? `Shared${keptDay(w.at)}` : `From your email${keptDay(w.at) && `, stored${keptDay(w.at)}`}`;
-  return w.read.kind === 'order' && w.read.item ? `${w.read.item} · ${came}` : came;
+  if (w.read.kind !== 'order') return came;
+  // Said before it is opened, since Add will ask for it.
+  const total = w.read.amount !== null ? null : w.read.foreign ? 'Total not in pounds' : 'No total found in it';
+  return [w.read.item, total, came].filter(Boolean).join(' · ');
 }
 
 /**
